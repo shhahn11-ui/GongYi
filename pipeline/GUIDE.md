@@ -81,3 +81,8 @@ Owner: 시형 (Instagram gongyi01). Style the owner liked: "백지 카드", "용
 ## 6. Finish
 - Append the 3 new titles to `topics.md` on branch `shorts-pipeline` and push.
 - Report: the 3 titles, one-line summary each, and the Instagram media ids.
+
+## 과학 퀴즈 HUD (2026-11-29 추가)
+- `quiz.js` → `makeHud(camera, scene)`: `H.question(lines)`, `H.choices(['A 7개',...], correctIdx)`, `H.countdown(n, frac)`, `H.info(big, small, y, bg, col)`. 매 프레임 `H.reset()` 후 호출.
+- 카운트다운: turn 샷에서 `rem = len - u; if (rem <= 3.05) H.countdown(max(1, ceil(rem - .05)), ceil(rem) - rem)`. 예시: `story_paperfold.html`, `story_giraffeneck.html`.
+- 질문 보드가 화면 위 25%를 가리므로 큰 동물·건물은 카메라를 멀리(높이≈목표 높이) 두어 머리가 보드 아래에 오게.

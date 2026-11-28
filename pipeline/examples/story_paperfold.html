@@ -1,0 +1,136 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, walk, idle, armsUp, hero as mkHero, crowdPerson, buildTown, buildRoom, textTex, plane, label, ease, lerp, setFace, life } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const town = buildTown(scene);
+const H = makeHud(camera, scene);
+const cut = (u, d = 1.4) => Math.floor(u / d);
+const sm = (a, b, u) => lerp(a, b, ease(u));
+// ---------- props ----------
+const moon = new THREE.Mesh(new THREE.SphereGeometry(6, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff3c8, fog: false })); scene.add(moon);
+const craterM = new THREE.MeshBasicMaterial({ color: 0xe0d2a0, fog: false });
+for (const [x, y, r] of [[-2, 1.5, 1.2], [1.8, -1, 1.5], [0.5, 2.6, 0.7], [-1, -2.5, 0.9]]){ const c = new THREE.Mesh(new THREE.CircleGeometry(r, 16), craterM); c.position.set(x, y, 5.95); moon.add(c); }
+const paperMat = new THREE.MeshLambertMaterial({ color: 0xfbfbf4 });
+const sheet = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.3, 0.03), paperMat); sheet.castShadow = true; scene.add(sheet);
+// room with desk
+const room = buildRoom(scene, 300);
+const desk = box(5, 0.2, 2.6, 0x9a6a3a); desk.position.set(300, 2.0, -1.5); scene.add(desk); const dleg = box(4.6, 1.9, 2.2, 0x7a4f2a); dleg.position.set(300, 0.95, -1.5); scene.add(dleg);
+const stack = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1, 0.7), [paperMat, paperMat, mat(0xf4f4ea), paperMat, mat(0xececdf), paperMat]); stack.castShadow = true; scene.add(stack);
+const lines = []; for (let i = 0; i < 12; i++){ const l = new THREE.Mesh(new THREE.BoxGeometry(0.905, 0.008, 0.705), mat(0xc8c8b8)); stack.add(l); lines.push(l); }
+const hand = box(0.9, 0.3, 0.5, 0xf2c38b); scene.add(hand);
+const tag = label(0.9, 0.3); scene.add(tag); const tag2 = label(1.6, 0.6); scene.add(tag2);
+// tall column (outside town, x≈60)
+const colM = new THREE.MeshLambertMaterial({ color: 0xfafaf0, emissive: 0x222222 });
+const column = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1, 2.4), colM); column.castShadow = true; scene.add(column);
+const apt = new THREE.Group(); { const b = box(8, 40, 7, 0xd8d0c0); b.position.y = 20; apt.add(b); const wm = mat(0x3a4a5a);
+  for (let f = 0; f < 30; f++) for (const x of [-2.6, 0, 2.6]){ const w = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.1), wm); w.position.set(x, 1.2 + f * 1.3, 3.55); apt.add(w); } }
+apt.position.set(64, 0, -6); scene.add(apt);
+const aptSign = plane(5, 1.6, textTex(['아파트 30층'], { w: 512, h: 160, bg: '#2a3a7a', fg: '#fff', size: 80 })); aptSign.position.set(64, 41.5, -2.4); scene.add(aptSign);
+const ground2 = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat(0x6cbf55)); ground2.rotation.x = -Math.PI / 2; ground2.position.set(150, 0.01, 0); scene.add(ground2);
+// space set (x=2000)
+const SP = new THREE.Group(); SP.position.set(2000, 0, 0); scene.add(SP);
+const earth = new THREE.Mesh(new THREE.SphereGeometry(20, 40, 28), new THREE.MeshLambertMaterial({ color: 0x2f74d0 })); SP.add(earth);
+for (let i = 0; i < 14; i++){ const a = i * 0.9, b = (i * 1.7) % 3 - 1.4; const l = new THREE.Mesh(new THREE.SphereGeometry(5 + (i % 3) * 2, 10, 8), mat(0x4caa4c)); l.position.set(Math.cos(a) * Math.cos(b) * 17.5, Math.sin(b) * 17.5, Math.sin(a) * Math.cos(b) * 17.5); l.scale.set(1, 0.6, 1); earth.add(l); }
+const atm = new THREE.Mesh(new THREE.SphereGeometry(21, 40, 28), new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.25, fog: false })); SP.add(atm);
+const spLight = new THREE.DirectionalLight(0xffffff, 0); spLight.position.set(2050, 40, 60); spLight.target.position.set(2000, 0, 0); scene.add(spLight, spLight.target);
+const beam = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); scene.add(beam);
+const spMoon = new THREE.Mesh(new THREE.SphereGeometry(5.5, 24, 16), new THREE.MeshLambertMaterial({ color: 0xd8d4c8 })); scene.add(spMoon);
+const spTag = label(14, 5.2); scene.add(spTag); const spTag2 = label(14, 5.2); scene.add(spTag2);
+// people
+const hero = mkHero(); scene.add(hero);
+const friend = crowdPerson(2, 0.95); scene.add(friend);
+const all = [hero, friend];
+const holdSheet = (p, folded = 0) => { p.updateMatrixWorld(true); sheet.visible = true; sheet.position.copy(new THREE.Vector3(0, 1.45, 0.75).applyMatrix4(p.matrixWorld)); sheet.rotation.set(0, p.rotation.y, 0);
+  const s = Math.pow(0.5, folded); sheet.scale.set(folded % 2 ? s * 1.4 : Math.sqrt(s) * 1, folded % 2 ? Math.sqrt(s) : s * 1.2, 1 + folded * 0.8);
+  p.userData.arms.forEach(a => a.rotation.x = -1.25); };
+const CH = ['A 42번', 'B 1000번', 'C 100만번'];
+let lastShot = '';
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const c = cut(u); const k = ease(u / len);
+  H.reset(); E.sky(1); E.placeSun(1.1); town.setNight(0); E.hemi.intensity = 1.0; scene.fog.far = 160; scene.fog.near = 40; room.light.intensity = 0; spLight.intensity = 0;
+  all.forEach(p => { p.visible = false; idle(p); p.rotation.set(0, 0, 0); p.position.y = 0; p.scale.setScalar(p === hero ? 1 : 0.95); setFace(p, 'neutral'); });
+  [sheet, stack, hand, tag, tag2, column, beam, spMoon, spTag, spTag2].forEach(o => o.visible = false); moon.visible = false; E.stars.visible = true;
+  if (name === 'A' || name === 'B' || name === 'C' || name === 'D'){
+    // night street, big moon, 지우 holds a sheet of paper
+    E.sky(0.08); E.placeSun(-1); town.setNight(1); E.hemi.intensity = 1.25;
+    moon.visible = true; moon.position.set(37.5, 11, -60);
+    hero.visible = true; hero.position.set(45, 0, -2.5); hero.rotation.y = 0.25;
+    const fold = name === 'A' ? Math.min(3, Math.floor(u / 0.9)) : name === 'D' ? 0 : 1;
+    holdSheet(hero, fold);
+    if (name === 'A'){ setFace(hero, 'determined'); H.question(['종이를 몇 번 접으면', '달까지 닿을까?']);
+      camera.position.set(45 + sm(0.9, 1.4, u / len), sm(2.4, 2.7, u / len), sm(1.0, 2.4, u / len)); camera.lookAt(44.5, 3.6, -8); }
+    else if (name === 'B' || name === 'C'){
+      H.question(['종이를 몇 번 접으면', '달까지 닿을까?']); H.choices(CH, -1, name === 'B' ? u / 1.5 : 1);
+      setFace(hero, name === 'C' ? 'shock' : 'neutral'); hero.userData.head.rotation.x = -0.25;
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, (Math.ceil(rem) - rem)); } hero.userData.head.rotation.z = Math.sin(t * 5) * 0.12; }
+      camera.position.set(46.2 + Math.sin(u * 0.5) * 0.2, 3.0, 2.4 - u * 0.15); camera.lookAt(44.7, 3.8, -8); }
+    else { // D reveal
+      H.question(['종이를 몇 번 접으면', '달까지 닿을까?']); H.choices(CH, 0); setFace(hero, 'shock'); armsUp(hero, 2.7); sheet.visible = false;
+      camera.position.set(45 + sm(1.2, 0.8, u / len), sm(2.6, 2.9, u / len), sm(2.4, 1.8, u / len)); camera.lookAt(45, 3.0, -2.5); }
+    life(hero, t);
+  } else if (['E', 'F', 'K'].includes(name)){
+    room.light.intensity = 6; E.sky(1); scene.fog.far = 400;
+    hero.visible = true; hero.position.set(300, 0, 0.6); hero.rotation.y = Math.PI;
+    stack.visible = true;
+    if (name === 'E'){
+      // doubling: 1 → 2 → 4 → 8 sheets
+      const n = Math.min(4, Math.floor(u / 0.8)); const th = 0.04 * Math.pow(2, n); stack.scale.set(1, th, 1); stack.position.set(300, 2.1 + th / 2, -1.4);
+      lines.forEach((l, i) => { l.visible = i < Math.pow(2, n) - 1 && i < 12; l.position.y = -0.5 + (i + 1) / Math.pow(2, n); l.scale.y = 1 / th; });
+      tag.visible = true; tag.position.set(300, 2.45 + th, -1.4); tag.userData.set(n === 0 ? '약 0.1mm' : `×2 = ${Math.pow(2, n)}장`, '#ffd84a');
+      H.info('접을 때마다 ×2', '두께가 두 배씩!', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+      camera.position.set(sm(301.2, 300.9, u / len), sm(3.1, 2.9, u / len), sm(1.1, 0.7, u / len)); camera.lookAt(300, 2.35, -1.4);
+    } else if (name === 'F'){
+      const th = 0.25; stack.scale.set(1, th, 1); stack.position.set(300, 2.1 + th / 2, -1.4); lines.forEach((l, i) => { l.visible = true; l.position.y = -0.5 + (i + 1) / 13; l.scale.y = 1 / th; });
+      hand.visible = true; hand.position.set(301.2, 2.1 + 0.15, -1.4); hand.scale.set(1, 0.85, 1);
+      tag.visible = true; tag.position.set(300.3, 2.6, -1.4); tag.userData.set('10번 = 약 10cm', '#ffd84a');
+      H.info('10번 접으면', '약 10cm · 손바닥만큼', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+      camera.position.set(sm(301.6, 301.0, u / len), 3.0, sm(1.5, 1.0, u / len)); camera.lookAt(300.5, 2.3, -1.4);
+    } else { // K: real paper is hard to fold
+      stack.visible = false; hero.position.set(300, 0, -0.2); hero.rotation.y = 0.3; holdSheet(hero, 3 + (Math.sin(t * 6) > 0 ? 1 : 0)); sheet.scale.multiplyScalar(1.2);
+      setFace(hero, 'angry'); hero.userData.arms.forEach((a, i) => a.rotation.z = (i ? -1 : 1) * (0.2 + Math.abs(Math.sin(t * 6)) * 0.15)); hero.rotation.z = Math.sin(t * 6) * 0.03;
+      H.info('실제로는 7번도 힘들어요', '접을수록 두껍고 작아져서', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+      camera.position.set(sm(301.6, 301.2, u / len), 2.9, sm(4.0, 3.3, u / len)); camera.lookAt(300, 2.3, -0.2);
+    }
+    life(hero, t);
+  } else if (name === 'G' || name === 'J'){
+    // 100 m column next to a 30-floor apartment (outside town, x>36)
+    E.sky(1); scene.fog.far = 400;
+    const h = name === 'G' ? 40 * ease(Math.min(1, u / 1.6)) : 120; column.visible = true; column.scale.set(1, Math.max(0.1, h), 1); column.position.set(56, h / 2, -5);
+    hero.visible = true; hero.position.set(52, 0, 0); hero.rotation.y = -0.6; setFace(hero, 'shock'); hero.userData.head.rotation.x = -0.5;
+    if (name === 'G'){ tag.visible = true; tag.scale.set(9, 3.4, 1); tag.position.set(56, Math.max(4, h) + 3, -2); tag.userData.set('20번 = 약 100m', '#ffd84a');
+      H.info('20번 접으면 약 100m', '아파트 30층보다 높아요', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+      camera.position.set(sm(44, 40, u / len), sm(4, 8, u / len), sm(26, 34, u / len)); camera.lookAt(58, 18, -5); }
+    else { tag.visible = false; armsUp(hero, 2.4 + Math.sin(t * 6) * 0.2); setFace(hero, 'shock');
+      H.info('×2 ×2 ×2 …', '두 배씩 커지는 힘!', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+      camera.position.set(sm(42, 46, u / len), sm(10, 6, u / len), sm(36, 30, u / len)); camera.lookAt(57, 22, -5); }
+    life(hero, t, { sway: 0.4 }); tag.scale.set(name === 'G' ? 9 : 0.9, name === 'G' ? 3.4 : 0.3, 1);
+  } else if (name === 'H' || name === 'I'){
+    E.sky(0); E.placeSun(-1); E.hemi.intensity = 0.25; spLight.intensity = 2.6; scene.fog.far = 2000; scene.fog.near = 1500;
+    if (name === 'H'){ // column sticks out of the atmosphere
+      const h = 3 * ease(Math.min(1, u / 1.4)); beam.visible = true; beam.scale.set(0.45, h, 0.45); beam.position.set(2000, 20 + h / 2 - 0.05, 0);
+      spTag.visible = true; spTag.scale.set(6, 2.1, 1); spTag.position.set(2000 + 3.5, 21.5, 3); spTag.userData.set('30번 = 약 100km', '#ffd84a');
+      H.info('30번 접으면 약 100km', '벌써 우주!', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+      camera.position.set(2000 + sm(5, 3, u / len), sm(26, 25, u / len), sm(22, 18, u / len)); camera.lookAt(2000 + 1, 20.5, 0);
+    } else { // reaches the moon
+      const D = 50; spMoon.visible = true; spMoon.position.set(2000, D, 0);
+      const h = Math.min(1, u / 2.2); beam.visible = true; const L = (D - 25) * ease(h) + 5; beam.scale.set(0.9, L, 0.9); beam.position.set(2000, 20 + L / 2 - 0.5, 0);
+      spTag.visible = true; spTag.scale.set(26, 9, 1); spTag.position.set(2000 + 14, 30, 0); spTag.userData.set('42번 ≈ 44만 km', '#ffd84a');
+      spTag2.visible = true; spTag2.scale.set(24, 8.5, 1); spTag2.position.set(2000 - 15, D - 6, 0); spTag2.userData.set('달 ≈ 38만 km', '#ffffff');
+      H.info('42번 = 약 44만 km', '달까지(약 38만 km)를 넘어요!', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+      camera.position.set(2000 + 6, 34, sm(116, 106, u / len)); camera.lookAt(2000, 34, 0);
+    }
+  } else { // L: closing, 지우 + friend on the night street under the moon
+    E.sky(0.08); E.placeSun(-1); town.setNight(1); E.hemi.intensity = 1.25; moon.visible = true; moon.position.set(-3, 15, -60);
+    moon.position.set(37.5, 11, -60); hero.visible = true; hero.position.set(44.1, 0, -2.5); hero.rotation.y = 0.3; setFace(hero, 'happy'); hero.userData.arms[1].rotation.x = -2.6 + Math.sin(t * 8) * 0.3;
+    friend.visible = true; friend.position.set(46.0, 0, -2.7); friend.rotation.y = -0.4; setFace(friend, u > 1.2 ? 'shock' : 'smirk'); holdSheet(friend, 0);
+    H.question(['친구는 맞힐 수 있을까?', '태그해서 물어보세요 👇'.replace(' 👇', '!')]);
+    camera.position.set(45 + sm(0.6, 0.2, u / len), 2.9, sm(2.5, 1.9, u / len)); camera.lookAt(45, 3.2, -6);
+    life(hero, t); life(friend, t);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
