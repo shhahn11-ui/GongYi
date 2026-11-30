@@ -33,7 +33,7 @@ export function makeHud(camera, scene){
       draw(board, 'q' + lines.join('|') + bg, bg, lines.map((t, i) => ({ t, col: i === 0 ? col : '#ffd84a', size: i === 0 ? 92 : 76 })), '#ffd84a'); },
     // labels: ['A 42번', ...]; state: -1 none, or index of correct (others dimmed); pop: 0..1 entry scale
     choices(labels, correct = -1, pop = 1){ labels.forEach((l, i) => { const m = choices[i]; m.visible = true; const ok = correct === i, dim = correct >= 0 && !ok;
-        const s = (0.6 + 0.4 * Math.min(1, Math.max(0, pop * 3 - i))) * (ok ? 1.12 : 1); m.scale.setScalar(s); m.position.y = ok ? 0.46 : 0.42;
+        const s = (0.6 + 0.4 * Math.min(1, Math.max(0, pop * 3 - i))) * (ok ? 1.12 : 1); m.scale.setScalar(s); m.position.y = ok ? 0.46 : 0.42; m.position.x = (i - (labels.length - 1) / 2) * (labels.length === 2 ? 0.7 : 0.57);
         const [a, b] = l.split(' ');
         draw(m, l + correct, ok ? 'rgba(40,170,80,.95)' : dim ? 'rgba(40,40,50,.6)' : 'rgba(255,255,255,.93)',
           [{ t: a, col: ok ? '#fff' : dim ? '#888' : '#e0403a', size: 84 }, { t: b, col: ok ? '#fff' : dim ? '#999' : '#1a1f3a', size: 92 }], ok ? '#ffffff' : null); }); },
