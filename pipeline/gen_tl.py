@@ -20,7 +20,7 @@ def say_phrases(sub, fn, i):
     a = np.concatenate(out)
     with wave.open(fn, 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(a.astype(np.int16).tobytes())
     return len(a) / sr, phr
-t = 0.3; segs = []
+t = 0.08; segs = []   # 2026-12-08: no dead air at the start (hook)
 for i, row in enumerate(S["segs"]):
     shot, sub = row[0], row[1]; spk = row[2] if len(row) > 2 and row[2] else None; gap = row[3] if len(row) > 3 else 0.18
     fn = f"{D}/n{i}.wav"

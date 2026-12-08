@@ -1,7 +1,7 @@
 #!/bin/bash
-# usage: teststory.sh <name>  -> stories/<name>/st/grid.jpg (frame at 60% of each narration line)
+# usage: teststory.sh <name>  -> stories/<name>/st/grid.jpg (first frame = the hook frame at 0.05 s, then 60% of each narration line)
 cd "$(dirname "$0")"; N=$1; D=stories/$N
-TS=$(python3 -c "import json;tl=json.load(open('$D/tl.json'));print(' '.join(str(round(s['start']+s['dur']*.6,2)) for s in tl['segs']))")
+TS=$(python3 -c "import json;tl=json.load(open('$D/tl.json'));print('0.05 '+' '.join(str(round(s['start']+s['dur']*.6,2)) for s in tl['segs']))")
 rm -rf $D/st && PAGE=story_$N.html TIMES="$(cat $D/times.json)" RES=$RES node capture.js $D/st 0 $TS 2>&1 | grep -E "frames|rror|Uncaught"
 python3 - <<PY
 from PIL import Image; import glob
