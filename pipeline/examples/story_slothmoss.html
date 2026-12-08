@@ -1,0 +1,114 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, walk, idle, armsUp, hero as mkHero, crowdPerson, textCanvas, label, ease, lerp, setFace, life, tree } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const cut = (u, d = 1.4) => Math.floor(u / d);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+// ---------- rainforest ----------
+const X0 = 500, BY = 5.2;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0x5a8a3a)); ground.rotation.x = -Math.PI / 2; ground.position.set(X0, 0, 0); ground.receiveShadow = true; scene.add(ground);
+const trunk = box(1.2, 14, 1.2, 0x6a4a2a); trunk.position.set(X0 - 7, 7, 0); scene.add(trunk);
+const branch = box(16, 0.4, 0.4, 0x7a5432); branch.position.set(X0 + 1, BY, 0); scene.add(branch);
+const LEAF = [0x3f8a3a, 0x4fa040, 0x2f7a32];
+const leaves = []; for (let i = 0; i < 26; i++){ const l = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2 + (i % 4) * 0.4, 0), mat(LEAF[i % 3])); l.position.set(X0 - 12 + (i * 7.3) % 26, BY + 1.0 + ((i * 3.1) % 4), -2 - ((i * 5.7) % 9)); scene.add(l); leaves.push(l); }
+for (let i = 0; i < 10; i++){ const t = tree(1.6); t.userData.leaf.material = mat(LEAF[i % 3]); t.position.set(X0 - 30 + i * 7, 0, -16 - (i % 3) * 5); scene.add(t); }
+// near camouflage leaves (shot G)
+const camo = []; for (let i = 0; i < 9; i++){ const l = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9 + (i % 3) * 0.3, 0), mat(LEAF[i % 3])); scene.add(l); camo.push(l); }
+// ---------- sloth ----------
+const FUR = new THREE.MeshLambertMaterial({ color: 0xb08a60, emissive: 0x2a1c10 }); const BROWN = new THREE.Color(0xb08a60), GREEN = new THREE.Color(0x7ab050);
+function makeSloth(){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 1.1), FUR); body.castShadow = true; g.add(body);
+  const limbs = []; for (const [x, z] of [[-0.7, 0.4], [-0.7, -0.4], [0.7, 0.4], [0.7, -0.4]]){ const p = new THREE.Group(); p.position.set(x, 0.3, z); const l = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 0.3), FUR); l.position.y = 0.6; const cl = box(0.34, 0.22, 0.34, 0x3a2a1a); cl.position.y = 1.25; p.add(l, cl); g.add(p); limbs.push(p); }
+  const head = new THREE.Group(); head.position.set(1.15, -0.15, 0.2); g.add(head);
+  const hb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.75, 0.75), FUR); head.add(hb);
+  const face = box(0.66, 0.56, 0.05, 0xe8d8b8); face.position.z = 0.39; head.add(face);
+  for (const s of [-1, 1]){ const m = box(0.26, 0.12, 0.04, 0x3a2a1a); m.position.set(s * 0.17, 0.08, 0.42); m.rotation.z = s * -0.35; const e = box(0.08, 0.08, 0.04, 0x111111); e.position.set(s * 0.15, 0.08, 0.45); head.add(m, e); }
+  const nose = box(0.14, 0.1, 0.06, 0x2a1a10); nose.position.set(0, -0.06, 0.45); const mouth = box(0.24, 0.035, 0.04, 0x5a3020); mouth.position.set(0, -0.18, 0.44); head.add(nose, mouth);
+  const moss = []; for (let i = 0; i < 12; i++){ const m = box(0.32, 0.08, 0.32, 0x4fa83a); const a = i * 2.4; m.position.set(Math.cos(a) * 0.7, (i % 2 ? -0.52 : 0.52), Math.sin(a) * 0.45); m.visible = false; g.add(m); moss.push(m); }
+  g.userData = { body, limbs, head, moss }; scene.add(g); return g; }
+const sl = makeSloth();
+function poseS(t, { green = 0, slow = 1, look = 0 } = {}){ FUR.color.copy(BROWN).lerp(GREEN, green); sl.userData.moss.forEach((m, i) => m.visible = green > 0.25 + i * 0.05);
+  sl.userData.head.rotation.set(0, Math.sin(t * 0.8) * 0.25 * slow + look, Math.sin(t * 0.6) * 0.12); sl.userData.limbs.forEach((l, i) => l.rotation.z = Math.sin(t * 0.7 + i) * 0.06);
+  sl.position.y = BY - 1.4 + Math.sin(t * 1.0) * 0.05; sl.rotation.z = Math.sin(t * 0.9) * 0.05; }
+// macro hair
+const macro = new THREE.Group(); const MX = 900; { const bg = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ color: 0x3a2a1a })); bg.position.set(0, 0, -3); macro.add(bg);
+  for (let i = 0; i < 5; i++){ const h = new THREE.Group(); h.position.set(-3.2 + i * 1.6, 0, 0); h.rotation.z = (i - 2) * 0.08;
+    const sh = box(0.9, 12, 0.9, 0xa07a50); h.add(sh); for (let j = 0; j < 7; j++){ const gr = box(0.95, 0.12, 0.95, 0x5a3a20); gr.position.y = -5 + j * 1.6; h.add(gr); }
+    for (let j = 0; j < 9; j++){ const a = box(0.3, 0.3, 0.3, 0x5ac040); a.userData.ph = j * 0.7 + i; a.position.set(((j % 3) - 1) * 0.35, -5 + j * 1.2, 0.5); h.add(a); }
+    macro.add(h); } macro.position.set(MX, 6, 0); scene.add(macro); }
+// buses
+const buses = []; for (let i = 0; i < 3; i++){ const b = new THREE.Group(); const bd = box(6.2, 2.6, 2.4, 0xf0c030); bd.position.y = 1.6; b.add(bd); for (let w = 0; w < 5; w++){ const win = box(0.9, 0.8, 0.05, 0x9ad0f0); win.position.set(-2.4 + w * 1.2, 2.2, 1.22); b.add(win); }
+  for (const x of [-2, 2]){ const wh = box(0.9, 0.9, 2.5, 0x222222); wh.position.set(x, 0.45, 0); b.add(wh); } b.position.set(X0 - 9 + i * 6.6, 0, 3); scene.add(b); buses.push(b); }
+const arrow = box(1, 0.25, 0.25, 0xe04040); scene.add(arrow);
+// moths
+const moths = []; for (let i = 0; i < 6; i++){ const m = new THREE.Group(); const b = box(0.08, 0.08, 0.3, 0x5a4a3a); m.add(b); const ws = []; for (const s of [-1, 1]){ const w = box(0.34, 0.02, 0.26, 0xc8b898); w.position.x = s * 0.18; m.add(w); ws.push(w); } m.userData.ws = ws; scene.add(m); moths.push(m); }
+const tags = [0, 1, 2].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+// people
+const hero = mkHero(); scene.add(hero);
+const friend = crowdPerson(3, 1); scene.add(friend);
+const fmoss = []; for (let i = 0; i < 8; i++){ const m = box(0.4, 0.12, 0.4, 0x4fa83a); friend.add(m); fmoss.push(m); }
+[[0, 3.15, 0], [0.3, 3.1, 0.2], [-0.3, 3.1, -0.1], [0.3, 1.8, 0.29], [-0.25, 1.3, 0.29], [0.8, 1.9, 0.2], [-0.8, 1.6, 0.2], [0.2, 0.6, 0.27]].forEach(([x, y, z], i) => { fmoss[i].position.set(x, y, z); if (z > 0.2) fmoss[i].rotation.x = Math.PI / 2; });
+const clock = label(1.6, 0.7); scene.add(clock);
+const CH = ['A 버섯', 'B 꽃', 'C 이끼'];
+const Q = ['나무늘보 털에는', '뭐가 자랄까?'];
+const headPos = () => { sl.updateMatrixWorld(true); return new THREE.Vector3().setFromMatrixPosition(sl.userData.head.matrixWorld); };
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const c = cut(u); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.0, X0, 0); E.hemi.intensity = 1.4; scene.fog.far = 200; scene.fog.near = 50;
+  hero.visible = false; friend.visible = false; clock.visible = false; idle(hero); idle(friend); hero.rotation.set(0, 0, 0); setFace(hero, 'neutral');
+  tags.forEach(l => { l.visible = false; l.scale.set(1.6, 0.6, 1); }); moths.forEach(m => m.visible = false); camo.forEach(l => l.visible = false); arrow.visible = false; buses.forEach(b => b.visible = false);
+  sl.visible = true; sl.position.set(X0, BY - 1.4, 0); sl.rotation.set(0, 0, 0); poseS(t);
+  if (name === 'A' || name === 'B' || name === 'C'){
+    H.question(Q); poseS(t, { slow: 1.4 });
+    if (name === 'A'){ tags[0].visible = true; tags[0].scale.set(1.5, 0.55, 1); const hp = headPos(); tags[0].position.set(hp.x + 0.2, hp.y - 0.85, hp.z + 0.5); tags[0].userData.set('느릿~ 느릿~', '#ffd84a');
+      camera.position.set(X0 + sm(1.9, 1.6, k), sm(3.5, 3.6, k), sm(4.6, 3.6, k)); camera.lookAt(X0 + 1.0, 4.5, 0); }
+    else { H.choices(CH, -1, name === 'B' ? u / 1.5 : 1);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      camera.position.set(X0 + 1.2 - u * 0.05, 3.6, 7.5 - u * 0.15); camera.lookAt(X0 + 0.4, 4.9, 0); }
+  } else if (name === 'D'){
+    poseS(t, { green: ease(Math.min(1, u / 1.8)) }); H.question(Q); H.choices(CH, 2);
+    if (u > 1.9){ H.reset(); H.question(Q); H.info('녹조 같은 초록 조류', '연못에 끼는 그 초록이!', 0.42, 'rgba(16,22,54,.86)', '#7ae060'); }
+    camera.position.set(X0 + sm(1.2, 1.0, k), 3.6, sm(7.5, 6.2, k)); camera.lookAt(X0 + 0.4, 4.9, 0);
+  } else if (name === 'E'){
+    sl.visible = false; E.hemi.intensity = 1.6;
+    macro.children.forEach((h, i) => { if (i) h.children.forEach(a => { if (a.userData.ph !== undefined){ const s = ease(Math.min(1, Math.max(0, (u - a.userData.ph * 0.25) / 0.6))); a.scale.setScalar(Math.max(0.01, s)); } }); });
+    H.info('털에 작은 홈이 쏙쏙', '거의 안 움직이니 녹조가 자리 잡아요', 1.0, 'rgba(16,22,54,.86)', '#7ae060');
+    camera.position.set(MX + sm(0.6, -0.4, k), 5.0, sm(9, 7.5, k)); camera.lookAt(MX, 4.6, 0);
+  } else if (name === 'F'){
+    poseS(t, { green: 1 }); const x = X0 + 3.5 - k * 1.0; sl.position.x = x; buses.forEach(b => b.visible = true);
+    arrow.visible = true; const L = 19.8 * ease(Math.min(1, u / 2)); arrow.scale.set(Math.max(0.01, L), 1, 1); arrow.position.set(X0 + 10.5 - L / 2, 3.25, 3);
+    tags[0].visible = true; tags[0].scale.set(2.6, 0.9, 1); tags[0].position.set(X0 - 0.5, 4.1, 3); tags[0].userData.set('약 40m', '#ffd84a');
+    H.info('하루 약 40m', '버스 약 3대 길이쯤', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(13, 12.5, k), sm(6.0, 5.6, k), sm(13, 12, k)); camera.lookAt(X0 + 1, 4.2, 1.5);
+  } else if (name === 'G'){
+    poseS(t, { green: 1 }); const hp = headPos();
+    camo.forEach((l, i) => { l.visible = true; const sx = [-1.9, 2.4, -1.6, 2.2, 0.2, -2.3, 2.6, 0.8, -0.6][i], sy = [0.3, 0.2, -1.4, -1.6, 0.9, -2.6, -2.8, -2.9, 1.0][i]; l.position.set(X0 + sx, BY - 1 + sy, i === 4 || i === 7 ? 0.5 : -0.8); l.scale.setScalar(0.85); });
+    H.info('숲에서 감쪽같이!', '초록 털 = 위장복', 1.0, 'rgba(16,22,54,.86)', '#7ae060');
+    camera.position.set(X0 + sm(1.0, 1.4, k), 3.9, sm(7.5, 9.5, k)); camera.lookAt(X0 + 0.3, 4.4, 0);
+  } else if (name === 'H'){
+    poseS(t, { green: 1 }); const hp = headPos();
+    moths.forEach((m, i) => { m.visible = true; const a = t * (1.2 + i * 0.15) + i; m.position.set(X0 + Math.cos(a) * (0.8 + (i % 3) * 0.2), BY - 1.3 + Math.sin(a * 1.3) * 0.5, Math.sin(a) * 0.5 + 0.2); m.rotation.y = -a; m.userData.ws.forEach((w, j) => w.rotation.z = (j ? 1 : -1) * Math.sin(t * 22 + i) * 0.7); m.scale.setScalar(1.3); });
+    H.info('털 속에 나방까지!', '작은 곤충들의 집', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(0.9, 0.6, k), 3.6, sm(6.2, 5.4, k)); camera.lookAt(X0 + 0.3, 4.3, 0);
+  } else if (name === 'I'){
+    poseS(t, { green: 1 }); const d = ease(k); sl.rotation.z = Math.PI / 2; sl.position.set(X0 - 6.0, lerp(BY - 0.5, 1.6, d), 0.8);
+    tags[0].visible = true; tags[0].scale.set(3.0, 0.95, 1); tags[0].position.set(X0 - 5.0, 1.0, 2.0); tags[0].userData.set('화장실 = 일주일에 1번', '#ffd84a');
+    H.info('일주일에 한 번', '나무에서 내려와요', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 - 4.6, sm(4.0, 3.4, k), sm(8.5, 7.5, k)); camera.lookAt(X0 - 5.6, 3.6, 0);
+  } else { // J tease
+    sl.position.set(X0 + 3, BY - 1.4, 0); poseS(t, { green: 1 });
+    friend.visible = true; const fx = X0 - 1.6 + u * 0.12; friend.position.set(fx, 0, 3.2); friend.rotation.y = 0.5; walk(friend, t, 0.18, 0.35); setFace(friend, 'sad');
+    clock.visible = true; clock.position.set(fx + 0.4, 3.9, 3.2); clock.userData.set('⏰ 또 지각!', '#ffffff', 'rgba(220,60,60,.9)');
+    hero.visible = true; hero.position.set(X0 + 1.6, 0, 3.6); hero.rotation.y = -0.8; setFace(hero, 'happy'); hero.userData.arms[1].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t); life(friend, t);
+    H.question(['맨날 늦는 친구 태그!', '그러다 이끼 낀다~']);
+    camera.position.set(X0 + sm(0.0, -0.3, k), sm(3.6, 3.4, k), sm(12.5, 11.5, k)); camera.lookAt(X0 - 0.3, 2.9, 2.5);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
