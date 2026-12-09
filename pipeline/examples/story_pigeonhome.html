@@ -1,0 +1,127 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, idle, hero as mkHero, crowdPerson, label, ease, lerp, setFace, life, tree } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const X0 = 500;
+// ---------- field ----------
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 400), mat(0x7cc05a)); ground.rotation.x = -Math.PI / 2; ground.position.set(X0, 0, 0); ground.receiveShadow = true; scene.add(ground);
+for (let i = 0; i < 12; i++){ const t = tree(1.1); t.position.set(X0 - 50 + i * 9 + (i % 3) * 2, 0, -26 - (i % 3) * 8); scene.add(t); }
+const road = box(300, 0.06, 4, 0x55585e); road.position.set(X0, 0.03, 14); scene.add(road);
+const dashes = []; for (let i = 0; i < 40; i++){ const d = box(1.6, 0.07, 0.2, 0xffffff); d.position.set(X0 - 60 + i * 4, 0.05, 14); scene.add(d); dashes.push(d); }
+// ---------- pigeon ----------
+function makePigeon(){
+  const g = new THREE.Group(); const b = new THREE.Group(); g.add(b); const GR = 0xa2a8b8, GD = 0x7d8496;
+  const body = box(0.9, 0.8, 1.4, GR); body.position.set(0, 0, 0); b.add(body);
+  const belly = box(0.8, 0.3, 1.0, 0xc0c4d0); belly.position.set(0, -0.35, 0.1); b.add(belly);
+  const neck = box(0.72, 0.62, 0.5, 0x4f8c80); neck.position.set(0, 0.4, 0.6); b.add(neck);
+  const neck2 = box(0.74, 0.25, 0.52, 0x8a5aa0); neck2.position.set(0, 0.2, 0.62); b.add(neck2);
+  const head = new THREE.Group(); head.position.set(0, 0.85, 0.85); b.add(head);
+  const hd = box(0.56, 0.52, 0.56, GD); head.add(hd);
+  for (const s of [-1, 1]){ const e = box(0.04, 0.2, 0.2, 0xff8a20); e.position.set(s * 0.29, 0.06, 0.08); const p = box(0.05, 0.1, 0.1, 0x111111); p.position.set(s * 0.3, 0.06, 0.1); head.add(e, p); }
+  const beak = box(0.14, 0.12, 0.32, 0x3a3a3a); beak.position.set(0, -0.06, 0.42); const cere = box(0.16, 0.08, 0.14, 0xf0f0f0); cere.position.set(0, 0.04, 0.33); head.add(beak, cere);
+  const wings = []; for (const s of [-1, 1]){ const p = new THREE.Group(); p.position.set(s * 0.45, 0.3, 0); const w = box(1.3, 0.1, 1.1, GD); w.position.set(s * 0.65, 0, -0.1);
+    const bar1 = box(0.9, 0.11, 0.12, 0x2a2a30); bar1.position.set(s * 0.6, 0.01, -0.25); const bar2 = bar1.clone(); bar2.position.z = -0.5; const tip = box(0.4, 0.11, 1.0, 0x5a6070); tip.position.set(s * 1.45, 0, -0.15);
+    p.add(w, bar1, bar2, tip); b.add(p); wings.push(p); }
+  const tail = box(0.7, 0.12, 0.8, GD); tail.position.set(0, 0.05, -1.05); const tt = box(0.72, 0.13, 0.18, 0x2a2a30); tt.position.set(0, 0.05, -1.42); b.add(tail, tt);
+  const legs = []; for (const s of [-1, 1]){ const l = box(0.1, 0.4, 0.1, 0xe07a8a); l.position.set(s * 0.2, -0.6, 0.1); const f = box(0.25, 0.06, 0.3, 0xe07a8a); f.position.set(s * 0.2, -0.8, 0.18); b.add(l, f); legs.push(l, f); }
+  g.userData = { b, head, wings, legs }; scene.add(g); return g;
+}
+const pig = makePigeon();
+function poseP(t, { fly = 1, speed = 14 } = {}){ const u = pig.userData;
+  u.wings.forEach((w, i) => { const s = i ? 1 : -1; w.rotation.set(0, 0, fly ? s * (0.2 + Math.sin(t * speed) * 0.9) : s * -0.05); if (!fly) w.position.y = 0.3; });
+  u.b.position.y = fly ? Math.sin(t * speed) * 0.08 : 0; u.head.rotation.x = fly ? -0.1 : Math.sin(t * 5) * 0.2; u.legs.forEach(l => l.visible = !fly); }
+// ---------- props ----------
+const crate = new THREE.Group(); { const c = box(2.2, 1.4, 1.6, 0xb08a5a); c.position.y = 0.7; crate.add(c); for (let i = 0; i < 4; i++){ const sl = box(0.12, 1.42, 1.62, 0x8a6a40); sl.position.set(-0.9 + i * 0.6, 0.7, 0); crate.add(sl); }
+  const lid = box(2.3, 0.12, 1.7, 0x8a6a40); lid.position.set(-1.2, 1.5, 0); lid.rotation.z = 0.9; crate.add(lid); } scene.add(crate);
+const loft = new THREE.Group(); { const pole = box(0.3, 3, 0.3, 0x7a5232); pole.position.y = 1.5; const h = box(2.4, 1.6, 1.8, 0xf0e0c0); h.position.y = 3.8; const roof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.1, 4), mat(0xc84a3a)); roof.rotation.y = Math.PI / 4; roof.position.y = 5.15;
+  const holes = [-0.6, 0, 0.6].map(x => { const d = box(0.4, 0.5, 0.05, 0x2a2018); d.position.set(x, 3.7, 0.91); return d; }); loft.add(pole, h, roof, ...holes); } scene.add(loft);
+const flagG = new THREE.Group(); { const p = box(0.12, 3, 0.12, 0x444444); p.position.y = 1.5; const f = box(1.2, 0.7, 0.05, 0xe03a3a); f.position.set(0.65, 2.6, 0); flagG.add(p, f); } scene.add(flagG);
+const route = Array.from({ length: 30 }, () => { const d = box(0.7, 0.08, 0.25, 0xffd84a); scene.add(d); return d; });
+const bars = [0, 1, 2, 3].map(i => { const b = box(1, 1, 1, [0x223a8a, 0xe05a4a, 0x4aa0e0, 0xf0c040][i]); scene.add(b); return b; });
+const sunP = new THREE.Mesh(new THREE.SphereGeometry(1.0, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffd84a })); scene.add(sunP);
+const compass = new THREE.Group(); { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.2, 24), mat(0xf4f0e8)); c.rotation.x = Math.PI / 2; const rim = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.1, 6, 24), mat(0x8a6a30)); const n1 = box(0.16, 0.8, 0.06, 0xe03a3a); n1.position.set(0, 0.4, 0.15); const n2 = box(0.16, 0.8, 0.06, 0x2a4ab0); n2.position.set(0, -0.4, 0.15); const nd = new THREE.Group(); nd.add(n1, n2); compass.add(c, rim, nd); compass.userData.nd = nd; } scene.add(compass);
+const puffs = [0, 1, 2].map(i => { const p = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: 0xa8e07a, transparent: true, opacity: 0.8 })); scene.add(p); return p; });
+const car = new THREE.Group(); { const b = box(3.2, 0.9, 1.6, 0xe05a4a); b.position.y = 0.75; const top = box(1.8, 0.7, 1.4, 0xe05a4a); top.position.set(-0.2, 1.5, 0); const win = box(1.85, 0.5, 1.42, 0x9fd0f0); win.position.set(-0.2, 1.55, 0);
+  car.add(b, top, win); for (const [x, z] of [[-1, 0.8], [1, 0.8], [-1, -0.8], [1, -0.8]]){ const w = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.25, 12), mat(0x222222)); w.rotation.x = Math.PI / 2; w.position.set(x, 0.35, z); car.add(w); } } scene.add(car);
+const lines = Array.from({ length: 6 }, () => { const l = box(1.6, 0.05, 0.05, 0xffffff); scene.add(l); return l; });
+const path = box(1.0, 0.1, 5, 0x55585e); scene.add(path);
+const map = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.04), mat(0xf4e8c8)); scene.add(map);
+const mapX = box(0.5, 0.06, 0.05, 0xe03a3a); scene.add(mapX);
+const tags = [0, 1, 2, 3, 4].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+function tag(i, txt, p, w = 2.6, h = 0.85, col = '#ffd84a', bg){ const l = tags[i]; l.visible = true; l.scale.set(w, h, 1); l.position.copy(p); l.userData.set(txt, col, bg); }
+const hero = mkHero(); scene.add(hero);
+const friend = crowdPerson(4, 1); scene.add(friend);
+const CH = ['A 길잃음', 'B 집으로'];
+const Q = ['비둘기를 아주 먼 곳에', '놓아주면?'];
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.0, X0, 0); E.hemi.intensity = 1.45; scene.fog.near = 60; scene.fog.far = 240;
+  hero.visible = friend.visible = false; idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0);
+  tags.forEach(l => l.visible = false); route.forEach(d => d.visible = false); bars.forEach(b => b.visible = false);
+  path.visible = sunP.visible = compass.visible = car.visible = map.visible = mapX.visible = false; puffs.forEach(p => p.visible = false); lines.forEach(l => l.visible = false);
+  crate.visible = false; loft.visible = false; flagG.visible = false;
+  pig.visible = true; pig.scale.setScalar(1); pig.rotation.set(0, 0, 0); poseP(t, { fly: 1 });
+  if (name === 'A' || name === 'B' || name === 'C' || name === 'D'){
+    H.question(Q); crate.visible = true; crate.position.set(X0, 0, 0); crate.rotation.y = 0.2;
+    tag(0, '1000km 밖!', V(X0 - 0.3, 2.3, 1.2), 2.4, 0.8, '#ffffff', 'rgba(224,58,58,.92)');
+    if (name === 'A'){ const r = ease(Math.min(1, u / 1.2)); pig.scale.setScalar(1.3); pig.position.set(X0 + 0.2, 1.6 + r * 2.4, 0.6 + r * 0.6); pig.rotation.set(-0.35, 0.5 + Math.sin(t * 2) * 0.1, 0);
+      camera.position.set(X0 + sm(3.2, 2.8, k), sm(3.6, 4.2, k), sm(7.5, 6.8, k)); camera.lookAt(X0 + 0.3, 4.6, 0.4); }
+    else { const a = t * 1.3; pig.scale.setScalar(1.2); pig.position.set(X0 + Math.cos(a) * 2.2, 4.6 + Math.sin(t * 2) * 0.3, 0.5 + Math.sin(a) * 1.4); pig.rotation.y = -a + Math.PI; pig.rotation.z = 0.3;
+      if (name === 'D'){ H.choices(CH, 1); pig.position.set(X0 + 1 + u * 1.5, 4.6 + u * 0.3, 0.5); pig.rotation.set(0, Math.PI / 2 - 0.4, 0);
+        tag(1, '집으로 출발!', V(X0 + 1 + u * 1.5, 6.4 + u * 0.3, 0.5), 2.6, 0.85); }
+      else H.choices(CH, -1, name === 'B' ? u / 1.5 : 1);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      camera.position.set(X0 + 2.5 - u * 0.1, 3.0, 13 - u * 0.2); camera.lookAt(X0 + 0.8, 5.4, 0); }
+  } else if (name === 'E'){
+    flagG.visible = true; flagG.position.set(X0 - 5.5, 0, 2); loft.visible = true; loft.position.set(X0 + 5.5, 0, 0);
+    route.forEach((d, i) => { const f = i / 29; d.visible = f <= k * 1.1; d.position.set(X0 - 5 + f * 10, 0.06, 2 - Math.sin(f * Math.PI) * 3); d.rotation.y = Math.cos(f * Math.PI) * 0.6; });
+    const f = Math.min(1, k * 1.05); pig.scale.setScalar(1.6); pig.position.set(X0 - 5 + f * 10, 3.5, 2 - Math.sin(f * Math.PI) * 3); pig.rotation.y = Math.PI / 2 - Math.cos(f * Math.PI) * 0.6;
+    tag(0, '출발', V(X0 - 5.5, 4.0, 2), 2.0, 0.8, '#ffffff'); tag(1, '집', V(X0 + 5.5, 6.6, 0), 1.6, 0.8, '#ffffff'); tag(2, '1000km 넘게!', V(X0, 0.8, 4.2), 4.4, 1.3);
+    H.info('훈련한 비둘기는', '집을 찾아와요', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0, sm(11, 10, k), sm(19, 18, k)); camera.lookAt(X0, 3.6, 0);
+  } else if (name === 'F'){
+    pig.visible = false; const g = ease(Math.min(1, u / 1.0)); const L = 7.5;
+    bars[0].visible = true; bars[0].scale.set(L * g, 0.8, 0.8); bars[0].position.set(X0 - L / 2 + L * g / 2, 4.2, 0);
+    for (let i = 0; i < 3; i++){ const s = ease(Math.min(1, (u - 0.8 - i * 0.5) / 0.4)); const w = L * 0.327 * 0.97; const b = bars[1 + i]; b.visible = s > 0; b.scale.set(w * s, 0.8, 0.8); b.position.set(X0 - L / 2 + i * L * 0.327 + w * s / 2, 2.6, 0);
+      if (s > 0.5) tag(2 + i, (i + 1) + '번', V(X0 - L / 2 + i * L * 0.327 + w / 2, 1.7, 0.6), 1.4, 0.75, '#ffffff'); }
+    tag(1, '서울→부산 × 3', V(X0, 0.7, 0.6), 4.0, 1.0, '#ffd84a');
+    tag(0, '비둘기 1000km', V(X0, 5.4, 0.6), 4.2, 1.1);
+    H.info('서울↔부산 직선 약 327km', '× 3번쯤!', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(0.3, 0, k), 3.4, sm(15, 14, k)); camera.lookAt(X0, 4.0, 0);
+  } else if (name === 'G'){
+    pig.scale.setScalar(1.3); pig.position.set(X0, 3.4, 0); pig.rotation.y = 0.5;
+    const n = Math.min(4, Math.floor(u / 0.9) + 1);
+    sunP.visible = n >= 1; sunP.position.set(X0 - 1.7, 6.2, 0.5); sunP.scale.setScalar(0.75); if (n >= 1) tag(0, '해의 위치', V(X0 - 1.7, 5.0, 1.0), 2.2, 0.75);
+    compass.visible = n >= 2; compass.position.set(X0 + 1.7, 6.2, 0.5); compass.scale.setScalar(0.7); compass.userData.nd.rotation.z = Math.sin(t * 3) * 0.4; if (n >= 2) tag(1, '지구 자기장', V(X0 + 1.7, 5.0, 1.0), 2.4, 0.75);
+    puffs.forEach((p, i) => { p.visible = n >= 3; p.position.set(X0 - 1.6 + Math.sin(t * 2 + i) * 0.3, 1.5 + i * 0.45, 1.2); }); if (n >= 3) tag(2, '냄새', V(X0 - 1.6, 0.7, 1.4), 1.6, 0.75);
+    path.visible = n >= 4; path.position.set(X0 + 1.6, 0.05, 1.2); if (n >= 4){ tag(3, '아는 길', V(X0 + 1.6, 0.9, 1.6), 2.0, 0.75); }
+    camera.position.set(X0 + sm(0.3, 0, k), 4.0, sm(12.5, 11.5, k)); camera.lookAt(X0, 4.0, 0);
+  } else if (name === 'H'){
+    const x = X0 - 10 + u * 5; car.visible = true; car.position.set(x, 0, 14); pig.scale.setScalar(1.3); pig.position.set(x + 0.5, 3.6, 13.2); pig.rotation.y = Math.PI / 2; poseP(t, { fly: 1, speed: 20 });
+    lines.forEach((l, i) => { l.visible = true; l.position.set(x - 2.4 - (i % 3) * 0.7 - ((t * 8 + i) % 1.5), 3.2 + (i % 3) * 0.35, 13.2 + (i > 2 ? 0.2 : -0.2)); });
+    tag(0, '시속 약 100km', V(x + 0.5, 2.2, 14.8), 3.4, 1.0);
+    H.info('기록 약 1800km!', '자동차만큼 빨라요', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(x + 1.2, 7.5, 22); camera.lookAt(x + 0.5, 3.2, 13.5);
+  } else { // I tease: lost friend
+    loft.visible = true; loft.position.set(X0 + 7, 0, -6);
+    pig.position.set(X0 + 3.0 + u * 0.8, 5.0, -2 - u * 0.8); pig.rotation.y = 2.2; pig.scale.setScalar(1.1);
+    friend.visible = true; friend.position.set(X0 - 1.2, 0, 2.2); friend.rotation.y = 0.2 + Math.sin(t * 1.5) * 0.5; setFace(friend, 'shock');
+    friend.userData.arms[0].rotation.x = -1.3; friend.userData.arms[1].rotation.x = -1.3; friend.userData.head.rotation.z = Math.sin(t * 3) * 0.15;
+    map.visible = true; map.position.set(X0 - 1.2 + Math.sin(friend.rotation.y) * 1.1, 1.9, 2.2 + Math.cos(friend.rotation.y) * 1.1); map.rotation.set(0, friend.rotation.y, Math.PI);
+    tag(0, '?', V(X0 - 1.6, 4.0 + Math.sin(t * 4) * 0.1, 2.4), 1.1, 1.1, '#ffffff', 'rgba(224,58,58,.9)'); tag(1, '??', V(X0 - 0.4, 4.4 + Math.sin(t * 4 + 1) * 0.1, 2.4), 1.4, 1.1, '#ffffff', 'rgba(224,58,58,.9)');
+    tag(2, '집 →', V(X0 + 7, 6.9, -6), 1.6, 0.8);
+    hero.visible = true; hero.position.set(X0 + 1.8, 0, 2.6); hero.rotation.y = -0.8; setFace(hero, 'happy');
+    hero.userData.arms[1].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.arms[1].rotation.z = 0.25; hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    H.question(['길치 친구 태그!', '비둘기도 집은 찾아온대~']);
+    camera.position.set(X0 + sm(1.0, 0.6, k), sm(3.4, 3.3, k), sm(13, 12, k)); camera.lookAt(X0 + 0.8, 3.6, 0);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,137 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, idle, hero as mkHero, crowdPerson, label, ease, lerp, setFace, life } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+const X0 = 500;
+const SEA = new THREE.Color(0x1f6fa8), SKY = new THREE.Color(0x8fd0ff);
+// ---------- sea floor ----------
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0xd8c890)); floor.rotation.x = -Math.PI / 2; floor.position.set(X0, 0, 0); floor.receiveShadow = true; scene.add(floor);
+const weeds = []; for (let i = 0; i < 14; i++){ const w = box(0.35, 2.2 + (i % 3), 0.35, 0x3a9a5a); w.position.set(X0 - 30 + i * 4.6, 1.1, -14 - (i % 4) * 3); scene.add(w); weeds.push(w); }
+const rocks = []; for (let i = 0; i < 8; i++){ const r = box(1.6 + (i % 3), 0.9 + (i % 2), 1.4, 0x8a8a96); r.position.set(X0 - 22 + i * 6.5, 0.4, -9 - (i % 3) * 4); scene.add(r); rocks.push(r); }
+const bubbles = []; for (let i = 0; i < 26; i++){ const b = new THREE.Mesh(new THREE.SphereGeometry(0.12 + (i % 3) * 0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd8f0ff, transparent: true, opacity: 0.7 })); scene.add(b); bubbles.push(b); }
+function bub(t, c){ bubbles.forEach((b, i) => { const ph = (t * 0.25 + i / 26) % 1; b.visible = true; b.position.set(c.x - 9 + (i * 7.3) % 18 + Math.sin(t + i) * 0.3, ph * 14, c.z - 4 + (i * 3.1) % 8); }); }
+// ---------- sperm whale (head = 1/3) ----------
+const WC = 0x6a7e98, WD = 0x56677f;
+function makeSperm(){
+  const g = new THREE.Group(); const body = new THREE.Group(); g.add(body);
+  const head = box(2.8, 3.4, 5.0, WC); head.position.set(0, 0, 5.0); body.add(head);
+  const torso = box(2.8, 3.1, 5.0, WC); torso.position.set(0, -0.1, 0); body.add(torso);
+  const hump = box(0.8, 0.6, 1.2, WD); hump.position.set(0, 1.6, -1.2); body.add(hump);
+  const tailP = new THREE.Group(); tailP.position.set(0, -0.2, -2.5); body.add(tailP);
+  const stock = box(1.9, 2.0, 3.2, WC); stock.position.set(0, 0, -1.6); tailP.add(stock);
+  const stock2 = box(1.1, 1.2, 2.2, WC); stock2.position.set(0, 0, -4.0); tailP.add(stock2);
+  const fl = new THREE.Group(); fl.position.set(0, 0, -5.0); tailP.add(fl);
+  for (const s of [-1, 1]){ const f = box(2.4, 0.25, 1.3, WD); f.position.set(s * 1.3, 0, -0.4); f.rotation.y = s * 0.25; fl.add(f); }
+  const jawP = new THREE.Group(); jawP.position.set(0, -1.75, 3.0); body.add(jawP);
+  const jaw = box(0.75, 0.45, 4.4, 0x5a6576); jaw.position.set(0, 0, 2.2); jawP.add(jaw);
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]){ const tth = box(0.12, 0.25, 0.12, 0xfaf6ea); tth.position.set(s * 0.25, 0.3, 0.6 + i * 0.6); jawP.add(tth); }
+  const mouthIn = box(0.7, 0.1, 4.2, 0xf0a0b0); mouthIn.position.set(0, -1.62, 5.2); body.add(mouthIn);
+  for (const s of [-1, 1]){ const w = box(0.06, 0.75, 0.8, 0xffffff); w.position.set(s * 1.42, -0.6, 3.3); const p = box(0.07, 0.45, 0.4, 0x111111); p.position.set(s * 1.45, -0.6, 3.45); body.add(w, p);
+    const fin = box(0.2, 0.3, 1.4, WD); fin.position.set(s * 1.6, -1.2, 1.8); fin.rotation.z = s * -0.6; body.add(fin); }
+  const hl = new THREE.Mesh(new THREE.BoxGeometry(2.95, 3.55, 5.1), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.0, depthWrite: false })); hl.position.copy(head.position); body.add(hl);
+  g.userData = { body, head, tailP, fl, jawP, hl }; scene.add(g); return g;
+}
+const whale = makeSperm();
+function poseW(t, { swim = 1, jaw = 0 } = {}){ const u = whale.userData;
+  u.tailP.rotation.x = Math.sin(t * 3.0) * 0.18 * swim; u.fl.rotation.x = Math.sin(t * 3.0 - 0.8) * 0.35 * swim;
+  u.body.position.y = Math.sin(t * 3.0 + 1.2) * 0.15 * swim; u.body.rotation.x = Math.sin(t * 3.0 + 0.5) * 0.03 * swim;
+  u.jawP.rotation.x = jaw * (0.18 + Math.sin(t * 5) * 0.12); u.hl.material.opacity = 0; }
+// ---------- blue whale (long, small head) ----------
+const blue = new THREE.Group(); { const BC = 0x7d97b5;
+  const b1 = box(3.0, 2.6, 9, BC); b1.position.set(0, 0, 2); const b2 = box(3.2, 2.2, 6, BC); b2.position.set(0, -0.1, 8.5);
+  const b3 = box(2.0, 1.6, 6, BC); b3.position.set(0, 0, -4.5); const b4 = box(1.1, 0.9, 4, BC); b4.position.set(0, 0, -9.0);
+  const fl = box(4.6, 0.22, 1.4, 0x6a82a0); fl.position.set(0, 0, -11.2);
+  const belly = box(2.6, 0.3, 12, 0xd8e0ea); belly.position.set(0, -1.25, 4);
+  for (const s of [-1, 1]){ const w = box(0.06, 0.35, 0.35, 0xffffff); w.position.set(s * 1.62, 0.1, 9.6); const p = box(0.07, 0.2, 0.2, 0x111111); p.position.set(s * 1.65, 0.1, 9.65); blue.add(w, p); }
+  blue.add(b1, b2, b3, b4, fl, belly); } scene.add(blue);
+// ---------- brains ----------
+function makeBrain(){ const g = new THREE.Group(); const P = 0xf0a0b4, P2 = 0xe08aa0;
+  const a = box(1.0, 0.7, 1.3, P); a.position.y = 0.35; g.add(a);
+  for (const [x, y, z, c] of [[-0.25, 0.75, 0.3, P2], [0.25, 0.75, -0.2, P], [-0.25, 0.72, -0.35, P], [0.27, 0.7, 0.4, P2], [0, 0.85, 0, P2]]){ const k = box(0.5, 0.35, 0.55, c); k.position.set(x, y, z); g.add(k); }
+  const mid = box(0.04, 0.12, 1.3, 0xb05a70); mid.position.set(0, 0.98, 0); g.add(mid);
+  scene.add(g); return g; }
+const brains = Array.from({ length: 8 }, makeBrain);
+const SC = w => Math.cbrt(w / 1.4);
+const tags = [0, 1, 2, 3].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+function tag(i, txt, p, w = 2.6, h = 0.85, col = '#ffd84a', bg){ const l = tags[i]; l.visible = true; l.scale.set(w, h, 1); l.position.copy(p); l.userData.set(txt, col, bg); }
+// ---------- people (tease) ----------
+const hero = mkHero(); scene.add(hero);
+const friend = crowdPerson(3, 1); scene.add(friend);
+const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 160), mat(0x2f86c8)); water.rotation.x = -Math.PI / 2; water.position.set(X0 + 300, 0.05, -90); scene.add(water);
+const beach = new THREE.Mesh(new THREE.PlaneGeometry(200, 60), mat(0xe8d8a0)); beach.rotation.x = -Math.PI / 2; beach.position.set(X0 + 300, 0.02, 10); scene.add(beach);
+const CH = ['A 코끼리', 'B 대왕고래', 'C 향유고래'];
+const Q = ['뇌가 가장 큰', '동물은?'];
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.1, X0, 0); E.hemi.intensity = 1.5;
+  scene.background.copy(SEA); scene.fog.color.copy(SEA); scene.fog.near = 25; scene.fog.far = 110;
+  hero.visible = friend.visible = false; idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0);
+  tags.forEach(l => l.visible = false); brains.forEach(b => { b.visible = false; b.scale.setScalar(1); b.rotation.set(0, 0, 0); });
+  bubbles.forEach(b => b.visible = false); blue.visible = false;
+  whale.visible = true; whale.position.set(X0, 4.2, 0); whale.rotation.set(0, 0, 0); poseW(t, { swim: 1 });
+  if (name === 'A' || name === 'B' || name === 'C'){
+    H.question(Q); bub(t, V(X0, 0, 2));
+    { whale.updateMatrixWorld(true); const hp = new THREE.Vector3().setFromMatrixPosition(whale.userData.head.matrixWorld); tag(3, '뇌 크기?', V(hp.x, hp.y + 2.4 + Math.sin(t * 4) * 0.12, hp.z), name === 'A' ? 2.6 : 3.4, name === 'A' ? 0.9 : 1.15, '#ffffff', 'rgba(224,90,130,.92)'); }
+    if (name === 'A'){ poseW(t, { swim: 1, jaw: 1.6 }); whale.position.set(X0 + sm(-1.5, 0, k), 4.6, 0); whale.rotation.y = 1.05;
+      camera.position.set(X0 + sm(12, 11, k), sm(3.6, 3.9, k), sm(11.5, 10.5, k)); camera.lookAt(X0 + 3.6, 6.2, 2.0); }
+    else { H.choices(CH, -1, name === 'B' ? u / 1.5 : 1); whale.rotation.y = 1.25; whale.position.y = 4.6; poseW(t, { swim: 1, jaw: name === 'C' ? 1 : 0 });
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      camera.position.set(X0 + 6 - u * 0.15, 3.4, 27 - u * 0.3); camera.lookAt(X0 + 1.5, 8.2, 0); }
+  } else if (name === 'D'){
+    H.question(Q); H.choices(CH, 2); whale.rotation.y = 1.25; whale.position.y = 4.6; poseW(t, { swim: 1, jaw: 1.6 }); bub(t, V(X0, 0, 2));
+    camera.position.set(X0 + sm(7, 8, k), 3.6, sm(22, 19, k)); camera.lookAt(X0 + 2.5, 7.6, 0.5);
+  } else if (name === 'E'){
+    whale.position.set(X0 - 2, 7, -14); whale.rotation.y = 1.2;
+    const g = ease(Math.min(1, u / 1.0)); const bW = brains[0], bH = brains[1];
+    bW.visible = bH.visible = true; bW.scale.setScalar(SC(9) * 1.25 * (0.3 + 0.7 * g)); bW.position.set(X0 - 1.4, 0, 2.4); bW.rotation.y = 0.5 + t * 0.2;
+    bH.scale.setScalar(1.25); bH.position.set(X0 + 1.8, 0, 3.4); bH.rotation.y = -0.4;
+    tag(0, '향유고래 약 9kg', V(X0 - 1.4, 3.5, 2.6), 3.4, 1.1); tag(1, '사람 약 1.4kg', V(X0 + 1.8, 2.0, 3.6), 3.0, 1.0, '#ffffff');
+    H.info('뇌 무게 비교!', '많게는 약 9kg', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(0.4, 0.2, k), sm(3.6, 3.4, k), sm(15, 14, k)); camera.lookAt(X0 + 0.2, 2.9, 3);
+  } else if (name === 'F'){
+    whale.position.set(X0 + 4, 7.5, -16); whale.rotation.y = -1.1;
+    const bW = brains[0]; bW.visible = true; bW.scale.setScalar(SC(9) * 1.2); bW.position.set(X0, 0, 0.6); bW.rotation.y = 0.3;
+    const n = Math.min(6, Math.floor(u / 0.3) + 1);
+    for (let i = 0; i < 6; i++){ const b = brains[1 + Math.min(i, 6)]; if (i >= 6) break; const bb = i < 6 ? brains[[1, 2, 3, 4, 5, 6][i]] : null; bb.visible = i < n; bb.scale.setScalar(0.62); bb.position.set(X0 - 2.2 + i * 0.88, 0, 4.4); }
+    tag(0, '사람 뇌 × 6', V(X0, 1.5, 5.2), 3.2, 1.05); tag(1, '= 향유고래 뇌 1개', V(X0, 3.8, 0.6), 4.2, 1.1);
+    camera.position.set(X0 + sm(0.4, 0, k), sm(4.2, 4.0, k), sm(15, 14, k)); camera.lookAt(X0, 2.9, 2.5);
+  } else if (name === 'F2'){
+    whale.position.set(X0 - 5, 7.5, -16); whale.rotation.y = 1.1;
+    const g = ease(Math.min(1, u / 1.0)); const bE = brains[1], bW = brains[0];
+    bE.visible = bW.visible = true; bE.scale.setScalar(SC(5) * 1.2); bE.position.set(X0 - 1.8, 0, 3); bE.rotation.y = 0.4;
+    bW.scale.setScalar(SC(9) * 1.2 * (0.5 + 0.5 * g)); bW.position.set(X0 + 1.8, 0, 2.8); bW.rotation.y = -0.3 + t * 0.2;
+    tag(0, '코끼리 약 5kg', V(X0 - 1.8, 2.6, 3.2), 3.0, 1.0, '#ffffff'); tag(1, '향유고래 약 9kg', V(X0 + 1.8, 2.6 * (0.5 + 0.5 * g) + 0.8, 3.0), 3.3, 1.08);
+    H.info('코끼리보다 훨씬 커요', '', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(-0.3, 0.2, k), sm(3.6, 3.4, k), sm(15, 14, k)); camera.lookAt(X0, 2.8, 3);
+  } else if (name === 'G'){
+    blue.visible = true; blue.position.set(X0 - 2 + u * 0.4, 9.5, -5); blue.rotation.y = Math.PI / 2;
+    whale.position.set(X0 + 1 + u * 0.4, 3.2, 1); whale.rotation.y = Math.PI / 2; poseW(t, { swim: 1 });
+    tag(0, '대왕고래 뇌 약 7kg', V(X0 + 2 + u * 0.4, 13.2, -4), 9, 2.4, '#ffffff'); tag(1, '향유고래 뇌 약 9kg', V(X0 + 3 + u * 0.4, 7.4, 2), 9, 2.4);
+    H.info('몸은 대왕고래가 더 큰데!', '뇌는 향유고래 승', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + 2, sm(6.5, 6.8, k), sm(30, 28, k)); camera.lookAt(X0 + 2, 6.8, 0);
+  } else if (name === 'H'){
+    whale.position.set(X0 - 2.5, 4.6, 0); whale.rotation.y = Math.PI / 2; poseW(t, { swim: 0.6 });
+    const f = 0.25 + 0.2 * Math.abs(Math.sin(t * 4)); whale.userData.hl.material.opacity = Math.min(1, u / 0.6) * f;
+    tag(0, '여기 전부 머리!', V(X0 + 2.5, 8.6, 1), 6.5, 1.8); tag(1, '몸길이의 약 1/3', V(X0 + 2.5, 1.3, 2), 6.5, 1.8, '#ffffff');
+    camera.position.set(X0 + sm(0, 0.5, k), 4.6, sm(25, 23, k)); camera.lookAt(X0 + 0.5, 6.6, 0);
+  } else { // I tease
+    scene.background.copy(SKY); scene.fog.color.copy(SKY); scene.fog.near = 60; scene.fog.far = 260; E.placeSun(1.1, X0 + 300, 0);
+    whale.position.set(X0 + 304, 0.6, -26); whale.rotation.y = 0.6; poseW(t, { swim: 0.6, jaw: 1 });
+    friend.visible = true; friend.position.set(X0 + 298.7, 0, 3.0); friend.rotation.y = 0.35; setFace(friend, 'blush');
+    const fh = friend.userData.head; fh.scale.setScalar(1.9 + Math.sin(t * 5) * 0.04); fh.position.y = 2.95; fh.rotation.z = Math.sin(t * 2) * 0.05;
+    friend.userData.lid.visible = false;
+    hero.visible = true; hero.position.set(X0 + 301.5, 0, 3.3); hero.rotation.y = -0.75; setFace(hero, 'happy');
+    hero.userData.arms[1].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.arms[1].rotation.z = 0.25; hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    H.question(['머리 큰 친구 태그!', '너 향유고래급이야~']);
+    camera.position.set(X0 + 300 + sm(0.4, 0.1, k), sm(3.0, 2.9, k), sm(12.5, 11.5, k)); camera.lookAt(X0 + 300, 2.9, 1.5);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
