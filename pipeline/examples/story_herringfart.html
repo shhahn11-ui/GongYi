@@ -1,0 +1,114 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, idle, hero as mkHero, crowdPerson, label, ease, lerp, setFace, life, tree } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+// ---------- sea floor ----------
+const X0 = 500, X1 = 900;
+const sand = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), mat(0xd8c890)); sand.rotation.x = -Math.PI / 2; sand.position.set(X0, 0, 0); sand.receiveShadow = true; scene.add(sand);
+const weeds = []; for (let i = 0; i < 14; i++){ const g = new THREE.Group(); const n = 4 + i % 3; for (let j = 0; j < n; j++){ const s = box(0.3, 0.9, 0.3, j % 2 ? 0x3a9a50 : 0x2f8a44); s.position.y = 0.45 + j * 0.85; g.add(s); } g.position.set(X0 - 14 + i * 2.1 + (i % 3) * 0.5, 0, -6 - (i % 4) * 2.2); scene.add(g); weeds.push(g); }
+const rocks = []; for (let i = 0; i < 6; i++){ const r = box(1.4 + i % 2, 0.8, 1.2, 0x8a8a96); r.position.set(X0 - 10 + i * 4, 0.4, -4 - (i % 2) * 3); scene.add(r); rocks.push(r); }
+// ---------- land (tease scene) ----------
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat(0x7aa84e)); grass.rotation.x = -Math.PI / 2; grass.position.set(X1, 0, 0); grass.receiveShadow = true; scene.add(grass);
+for (let i = 0; i < 8; i++){ const t = tree(1.3); t.position.set(X1 - 30 + i * 8, 0, -16 - (i % 3) * 5); scene.add(t); }
+const table = box(2.2, 1.2, 1.2, 0x9a6a3a); table.position.set(X1 + 3.2, 0.6, 0.8); scene.add(table);
+const tank = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 0.9), new THREE.MeshLambertMaterial({ color: 0x8ad0ff, transparent: true, opacity: 0.45 })); tank.position.set(X1 + 3.2, 1.75, 0.8); scene.add(tank);
+// ---------- herring ----------
+const SIL = 0xb8c8d8, BACK = 0x3a6a9a;
+function makeFish(){
+  const g = new THREE.Group(); const body = new THREE.Group(); g.add(body);
+  const torso = box(2.2, 0.85, 0.55, SIL); body.add(torso);
+  const back = box(2.1, 0.3, 0.57, BACK); back.position.y = 0.3; body.add(back);
+  const headB = box(0.6, 0.75, 0.5, SIL); headB.position.x = 1.35; body.add(headB);
+  const dfin = box(0.6, 0.4, 0.08, BACK); dfin.position.set(0.1, 0.6, 0); body.add(dfin);
+  const tail = new THREE.Group(); tail.position.x = -1.1; body.add(tail);
+  const t1 = box(0.5, 0.3, 0.08, BACK); t1.position.set(-0.3, 0.25, 0); t1.rotation.z = 0.6; const t2 = box(0.5, 0.3, 0.08, BACK); t2.position.set(-0.3, -0.25, 0); t2.rotation.z = -0.6; tail.add(t1, t2);
+  const eyes = [];
+  for (const s of [-1, 1]){ const w = box(0.34, 0.34, 0.05, 0xffffff); w.position.set(1.35, 0.1, s * 0.27); const b = box(0.17, 0.2, 0.06, 0x111111); b.position.set(1.4, 0.1, s * 0.3); body.add(w, b); eyes.push(w, b); }
+  const mouth = box(0.15, 0.06, 0.4, 0x445566); mouth.position.set(1.65, -0.18, 0); body.add(mouth);
+  g.userData = { body, tail, eyes }; scene.add(g); return g;
+}
+const fish = Array.from({ length: 12 }, () => makeFish());
+function swim(f, t, i = 0, wide = 0){ const u = f.userData; u.tail.rotation.y = Math.sin(t * 8 + i) * 0.45; u.body.rotation.y = Math.sin(t * 8 + i + 1) * 0.06; u.eyes.forEach(e => e.scale.setScalar(1 + wide * 0.6)); }
+const butt = (f) => { f.updateMatrixWorld(true); return new THREE.Vector3(-1.05, -0.1, 0).applyMatrix4(f.matrixWorld); };
+// bubbles
+const BMAT = new THREE.MeshLambertMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.8, emissive: 0x335566 });
+const bub = Array.from({ length: 36 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), BMAT); scene.add(m); return m; });
+let bi = 0;
+function bubbles(o, t, s = 1, n = 12, back = -1){ for (let j = 0; j < n && bi < bub.length; j++, bi++){ const b = bub[bi]; const ph = (t * 0.9 + j / n) % 1; b.visible = true;
+  b.scale.setScalar(s * (0.6 + (j % 3) * 0.35) * (0.6 + ph * 0.6)); b.position.set(o.x + back * ph * 0.9 * s + Math.sin(j * 2.3 + t * 3) * 0.12 * s, o.y + ph * 2.4 * s, o.z + Math.cos(j * 1.7) * 0.25 * s); } }
+// labels
+const tags = [0, 1, 2, 3].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+const cloud = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), new THREE.MeshLambertMaterial({ color: 0xc8e070, transparent: true, opacity: 0.75 })); scene.add(m); return m; });
+const hero = mkHero(); scene.add(hero);
+const friend = crowdPerson(3, 1); scene.add(friend);
+const CH = ['A 안해요', 'B 해요'];
+const Q = ['물고기도', '방귀로 대화할까?'];
+const SEA = new THREE.Color(0x2f86c4), NSEA = new THREE.Color(0x0e2a55);
+function sea(night = 0){ E.sky(1); const c = SEA.clone().lerp(NSEA, night); scene.background.copy(c); scene.fog.color.copy(c); scene.fog.near = 8; scene.fog.far = 60; E.sunBall.visible = false; E.hemi.intensity = lerp(1.5, 1.0, night); E.sunL.intensity = lerp(1.6, 0.7, night); }
+function place(f, x, y, z, ry = 0){ f.visible = true; f.position.set(x, y, z); f.rotation.set(0, ry, 0); }
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.placeSun(1.0, X0, 0); bi = 0;
+  fish.forEach(f => f.visible = false); bub.forEach(b => b.visible = false); tags.forEach(l => { l.visible = false; l.scale.set(1.6, 0.6, 1); }); cloud.forEach(c => c.visible = false);
+  hero.visible = false; friend.visible = false; idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0); setFace(hero, 'neutral'); setFace(friend, 'neutral'); hero.userData.torso.rotation.set(0, 0, 0);
+  const F0 = fish[0];
+  if (name !== 'J') sea(name === 'H' || name === 'I' ? 1 : 0);
+  if (name === 'A' || name === 'B' || name === 'C' || name === 'D'){
+    H.question(Q);
+    if (name === 'A'){ place(F0, X0 + 0.3 + Math.sin(t * 1.5) * 0.1, 3 + Math.sin(t * 2) * 0.1, 0, -0.55); swim(F0, t);
+      const b = butt(F0); bubbles(b, t, 1.0, 16); tags[0].visible = true; tags[0].scale.set(1.3, 0.75, 1); tags[0].position.set(b.x - 0.4, b.y + 1.5 + Math.sin(t * 6) * 0.05, b.z + 0.3); tags[0].userData.set('뿡!', '#ffffff', 'rgba(220,70,90,.9)');
+      camera.position.set(X0 + sm(0.1, 0.0, k), sm(3.6, 3.7, k), sm(8.4, 7.6, k)); camera.lookAt(X0 + 0.1, 4.0, 0); }
+    else { const P = [[0, 2.4, 0], [-2.2, 3.4, -2.5], [2.0, 1.4, -2.0]]; P.forEach((p, i) => { place(fish[i], X0 + p[0] + Math.sin(t + i) * 0.2, p[1] + Math.sin(t * 1.4 + i) * 0.12, p[2]); swim(fish[i], t, i); });
+      if (name === 'D'){ bubbles(butt(F0), t, 0.8, 10); H.choices(CH, 1); } else H.choices(CH, -1, name === 'B' ? u / 1.5 : 1);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      camera.position.set(X0 + 0.3 - u * 0.06, 3.6, 13.5 - u * 0.15); camera.lookAt(X0, 3.9, 0); }
+  } else if (name === 'E'){
+    place(F0, X0 - 1.3, 2.2, 0, -0.3); swim(F0, t); bubbles(butt(F0), t, 0.8, 10);
+    place(fish[1], X0 + 1.5, 2.3, 0.4, Math.PI + 0.3); swim(fish[1], t, 1, 1); fish[1].position.y += Math.abs(Math.sin(t * 7)) * 0.15;
+    H.info('예? 방귀로 대화?!', '진짜로요?', 0.42, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + 0.1, sm(3.4, 3.6, k), sm(11.5, 10.5, k)); camera.lookAt(X0 + 0.1, 3.9, 0);
+  } else if (name === 'F'){
+    place(F0, X0 + 0.6, 1.9, 0, -0.4); swim(F0, t); const b = butt(F0); bubbles(b, t, 1.0, 18);
+    tags[0].visible = true; tags[0].scale.set(1.5, 0.55, 1); tags[0].position.set(b.x + 0.4, b.y - 0.8, b.z + 0.6); tags[0].userData.set('엉덩이 쪽 ↑', '#1a1f3a', 'rgba(255,216,74,.95)');
+    tags[1].visible = true; tags[1].scale.set(1.1, 0.65, 1); tags[1].position.set(b.x - 0.9, b.y + 1.0, b.z + 0.5); tags[1].userData.set('뿡!', '#ffffff', 'rgba(220,70,90,.9)');
+    H.info('청어', '공기 방울을 뿡~', 0.42, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(0.2, -0.2, k), 3.3, sm(9.6, 8.8, k)); camera.lookAt(X0 - 0.1, 3.8, 0);
+  } else if (name === 'G'){
+    place(F0, X0 + 1.0, 1.9, 0, -0.3); swim(F0, t); const b = butt(F0); bubbles(b, t, 0.9, 14);
+    ['틱', '틱틱', '틱틱틱'].forEach((w, i) => { const l = tags[i]; const ph = (u * 1.5 + i / 3) % 1; l.visible = true; l.scale.set(0.8 + ph * 0.8, 0.45 + ph * 0.4, 1); l.position.set(b.x - 0.4 - ph * 1.6, b.y + 0.3 + i * 0.45, b.z + 0.6); l.userData.set(w + '!', '#ffffff', 'rgba(30,40,90,.8)'); });
+    H.info('틱틱틱 소리!', '1초 안 ~ 약 7초', 0.42, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(0.4, 0, k), 3.3, sm(10, 9.2, k)); camera.lookAt(X0 - 0.1, 3.8, 0);
+  } else if (name === 'H'){
+    const n = Math.min(12, 3 + Math.floor(u / 0.3));
+    for (let i = 0; i < n; i++){ const f = fish[i]; place(f, X0 - 4 + (i % 4) * 2.4 + Math.sin(t + i) * 0.2 + u * 0.2, 0.9 + Math.floor(i / 4) * 1.1 + Math.sin(t * 1.3 + i) * 0.1, -1 - (i % 3) * 0.8); swim(f, t, i); if (i % 2 === 0) bubbles(butt(f), t + i * 0.3, 0.6, 3); }
+    tags[0].visible = true; tags[0].scale.set(1.6, 0.6, 1); tags[0].position.set(X0 + 0.5, 4.6, -1); tags[0].userData.set('깜깜한 밤', '#ffffff', 'rgba(20,30,70,.9)');
+    H.info('주로 밤에', '친구 많을수록 더 자주', 0.42, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + 0.5, 3.8, 15 - u * 0.25); camera.lookAt(X0 + 0.5, 4.4, -1);
+  } else if (name === 'I'){
+    for (let i = 0; i < 8; i++){ const f = fish[i]; const a = i / 8 * Math.PI * 2 + u * 0.5; place(f, X0 + Math.cos(a) * 2.6, 1.6 + Math.sin(a * 2) * 0.3 + (i % 2) * 0.6, Math.sin(a) * 2.2 - 1, -a - Math.PI / 2); swim(f, t, i); }
+    const b = butt(fish[0]); bubbles(b, t, 0.7, 8);
+    tags[0].visible = true; tags[0].scale.set(2.0, 0.65, 1); tags[0].position.set(X0, 3.6, 0); tags[0].userData.set('"나 여기 있어!"', '#1a1f3a', 'rgba(255,255,255,.95)');
+    H.info('흩어지지 않게', '무리를 지키는 신호로 보여요', 0.42, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(1.2, 0.4, k), 4.4, sm(13, 12, k)); camera.lookAt(X0, 3.9, -1);
+  } else { // J tease (land)
+    E.sky(1); E.placeSun(1.0, X1, 0); E.hemi.intensity = 1.5; scene.fog.near = 60; scene.fog.far = 220;
+    place(F0, X1 + 3.2, 1.75, 0.8, -0.3); F0.scale.setScalar(0.45); swim(F0, t); bubbles(butt(F0), t, 0.35, 6);
+    friend.visible = true; friend.position.set(X1 - 0.6, 0, 1.8); friend.rotation.y = 0.5; setFace(friend, 'blush'); life(friend, t);
+    friend.userData.arms[0].rotation.x = -0.4; friend.userData.arms[1].rotation.x = -0.4; friend.userData.torso.rotation.x = 0.15;
+    cloud.forEach((c, i) => { c.visible = true; const ph = (t * 0.7 + i / 4) % 1; c.scale.setScalar(0.7 + ph * 0.9); c.position.set(X1 - 1.2 - ph * 0.7 - i * 0.1, 1.2 + ph * 0.8, 1.3 - i * 0.2); });
+    tags[0].visible = true; tags[0].scale.set(1.2, 0.7, 1); tags[0].position.set(X1 - 1.5, 3.3 + Math.sin(t * 6) * 0.06, 1.4); tags[0].userData.set('뿡!', '#ffffff', 'rgba(220,70,90,.9)');
+    hero.visible = true; hero.position.set(X1 + 1.6, 0, 2.4); hero.rotation.y = -0.8; setFace(hero, 'happy'); hero.userData.arms[1].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.arms[1].rotation.z = 0.2;
+    hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    H.question(['방귀쟁이 친구 태그!', '청어랑 대화하냐~']);
+    camera.position.set(X1 + 0.8 + sm(0.3, 0, k), 2.9, sm(12.5, 11.8, k)); camera.lookAt(X1 + 0.8, 2.4, 1.5);
+  }
+  if (name !== 'J') F0.scale.setScalar(1);
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
