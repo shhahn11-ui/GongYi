@@ -1,0 +1,140 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, walk, idle, hero as mkHero, crowdPerson, label, ease, lerp, setFace, life } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+// ---------- bamboo forest ----------
+const X0 = 500;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0x6a9a46)); ground.rotation.x = -Math.PI / 2; ground.position.set(X0, 0, 0); ground.receiveShadow = true; scene.add(ground);
+function bamboo(h){ const g = new THREE.Group(); const n = Math.round(h / 1.2); for (let i = 0; i < n; i++){ const s = box(0.32, 1.12, 0.32, 0x7ab83a); s.position.y = 0.6 + i * 1.2; const r = box(0.38, 0.1, 0.38, 0x5a8a2a); r.position.y = 1.2 + i * 1.2; g.add(s, r); }
+  for (let i = 0; i < 3; i++){ const l = box(0.9, 0.05, 0.25, 0x4a9a2a); l.position.set(0.4, h - 0.6 - i * 1.3, 0); l.rotation.z = -0.4; g.add(l); } scene.add(g); return g; }
+for (let i = 0; i < 26; i++){ const b = bamboo(7 + (i % 4) * 1.5); b.position.set(X0 - 16 + (i % 13) * 2.6 + (i % 3) * 0.6, 0, -6 - Math.floor(i / 13) * 4 - (i % 2) * 1.5); }
+// ---------- panda ----------
+const WH = 0xf4f4f0, BK = 0x1a1a1e;
+function makePanda(s = 1){
+  const g = new THREE.Group(); const body = new THREE.Group(); g.add(body);
+  const belly = box(1.8, 1.7, 1.4, WH); belly.position.y = 1.1; body.add(belly);
+  const band = box(1.85, 0.55, 1.45, BK); band.position.y = 1.75; body.add(band);
+  const head = new THREE.Group(); head.position.set(0, 2.7, 0.15); body.add(head);
+  const hb = box(1.4, 1.2, 1.15, WH); head.add(hb);
+  for (const sx of [-1, 1]){ const ear = box(0.42, 0.42, 0.25, BK); ear.position.set(sx * 0.58, 0.68, -0.1); head.add(ear);
+    const patch = box(0.36, 0.42, 0.06, BK); patch.position.set(sx * 0.32, 0.08, 0.58); patch.rotation.z = sx * 0.4; head.add(patch);
+    const eye = box(0.12, 0.14, 0.04, 0xffffff); eye.position.set(sx * 0.3, 0.12, 0.62); head.add(eye);
+    const pup = box(0.07, 0.09, 0.04, 0x000000); pup.position.set(sx * 0.3, 0.12, 0.645); head.add(pup); }
+  const muz = box(0.6, 0.38, 0.25, WH); muz.position.set(0, -0.3, 0.64); head.add(muz);
+  const nose = box(0.24, 0.14, 0.08, BK); nose.position.set(0, -0.18, 0.78); head.add(nose);
+  const mouth = box(0.26, 0.06, 0.05, 0x4a2a2a); mouth.position.set(0, -0.4, 0.78); head.add(mouth);
+  const arms = [], legs = [];
+  for (const sx of [-1, 1]){
+    const a = new THREE.Group(); a.position.set(sx * 0.95, 1.85, 0.2); const am = box(0.5, 1.2, 0.5, BK); am.position.y = -0.5; a.add(am); body.add(a); arms.push(a);
+    const l = new THREE.Group(); l.position.set(sx * 0.55, 0.45, 0.3); const lm = box(0.6, 0.6, 1.1, BK); lm.position.set(0, -0.15, 0.4); l.add(lm); body.add(l); legs.push(l);
+  }
+  g.userData = { body, head, mouth, arms, legs }; g.scale.setScalar(s); scene.add(g); return g;
+}
+const panda = makePanda(1.0);
+// chewing bamboo stalk held in paw
+const stalk = new THREE.Group(); for (let i = 0; i < 3; i++){ const s = box(0.2, 0.8, 0.2, 0x7ab83a); s.position.y = i * 0.85; const r = box(0.25, 0.07, 0.25, 0x5a8a2a); r.position.y = i * 0.85 + 0.42; stalk.add(s, r); } const lf = box(0.6, 0.04, 0.2, 0x4a9a2a); lf.position.set(0.3, 2.2, 0); lf.rotation.z = -0.5; stalk.add(lf); scene.add(stalk);
+function poseP(P, t, { chew = 1, look = 0, hold = 1 } = {}){ const u = P.userData;
+  u.mouth.scale.y = 1 + chew * Math.abs(Math.sin(t * 8)) * 2.5;
+  u.head.rotation.set(Math.sin(t * 8) * 0.04 * chew, look, Math.sin(t * 1.3) * 0.05);
+  u.arms[0].rotation.set(hold ? -1.6 : -0.3, 0, hold ? 0.5 : 0.1); u.arms[1].rotation.set(-0.3, 0, -0.1);
+  u.legs.forEach(l => l.rotation.set(0, 0, 0)); u.body.position.y = Math.sin(t * 2) * 0.03; }
+function placeStalk(P){ P.updateMatrixWorld(true); const a = new THREE.Vector3(0, -1.05, 0); P.userData.arms[0].children[0].localToWorld(a); stalk.position.set(a.x, a.y - 0.9, a.z + 0.2); stalk.rotation.set(0, 0, 0.35); stalk.scale.setScalar(P.scale.x); }
+// cartoon meat (drumstick)
+const meat = new THREE.Group(); const mm = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), mat(0xb5532a)); mm.scale.set(1.25, 1, 1); const bone = box(0.75, 0.16, 0.16, 0xfff4e0); bone.position.x = -0.9; const knob1 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), mat(0xfff4e0)); knob1.position.set(-1.28, 0.1, 0); const knob2 = knob1.clone(); knob2.position.y = -0.1; meat.add(mm, bone, knob1, knob2); scene.add(meat);
+// brown bear (family)
+const bear = new THREE.Group(); { const b = box(1.9, 1.8, 1.5, 0x7a4a24); b.position.y = 1.1; const h = box(1.3, 1.1, 1.1, 0x7a4a24); h.position.set(0, 2.5, 0.15); const m = box(0.55, 0.35, 0.3, 0xb08050); m.position.set(0, 2.25, 0.75); const n = box(0.22, 0.13, 0.08, 0x1a1a1e); n.position.set(0, 2.36, 0.92);
+  for (const sx of [-1, 1]){ const e = box(0.35, 0.35, 0.2, 0x7a4a24); e.position.set(sx * 0.5, 3.1, 0.05); const ey = box(0.1, 0.12, 0.04, 0x000000); ey.position.set(sx * 0.28, 2.65, 0.72); bear.add(e, ey); } bear.add(b, h, m, n); } scene.add(bear);
+// mouse
+const mouse = new THREE.Group(); { const b = box(0.5, 0.3, 0.7, 0x9a9aa4); b.position.y = 0.18; const h = box(0.3, 0.26, 0.3, 0x9a9aa4); h.position.set(0, 0.25, 0.45); const t = box(0.05, 0.05, 0.6, 0xd8a0a0); t.position.set(0, 0.15, -0.6); for (const sx of [-1, 1]){ const e = box(0.16, 0.16, 0.04, 0xd8a0a0); e.position.set(sx * 0.14, 0.45, 0.42); mouse.add(e); } mouse.add(b, h, t); } scene.add(mouse);
+// 100-cell grid for 99%
+const grid = new THREE.Group(); const gcells = []; for (let i = 0; i < 100; i++){ const c = box(0.3, 0.3, 0.12, 0x7ab83a); c.position.set((i % 10 - 4.5) * 0.36, (4.5 - Math.floor(i / 10)) * 0.36, 0); grid.add(c); gcells.push(c); } scene.add(grid);
+const RED = new THREE.MeshLambertMaterial({ color: 0xd8402a, emissive: 0x401008 }), GRN = new THREE.MeshLambertMaterial({ color: 0x7ab83a, emissive: 0x152a08 });
+// bamboo pile + clock
+const pile = new THREE.Group(); for (let i = 0; i < 14; i++){ const s = box(0.18, 0.18, 2.4, 0x7ab83a); s.position.set((i % 5 - 2) * 0.22, 0.12 + Math.floor(i / 5) * 0.2, 0); s.rotation.y = (i % 3 - 1) * 0.3; pile.add(s); } scene.add(pile);
+const tags = [0, 1, 2, 3].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+const qm = label(0.8, 0.8); scene.add(qm);
+// people
+const hero = mkHero(); scene.add(hero);
+const friend = crowdPerson(3, 1); scene.add(friend);
+const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.55, 0.1, 20), mat(0xffffff)); scene.add(plate);
+const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.7, 8), mat(0xff7a1a)); scene.add(carrot);
+const broc = new THREE.Group(); { const st = box(0.12, 0.3, 0.12, 0x8ac04a); const tp = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), mat(0x2f8a2a)); tp.position.y = 0.25; broc.add(st, tp); } scene.add(broc);
+const CH = ['A 먹는다', 'B 못먹는다'];
+const Q = ['판다는', '고기를 먹을 수 있을까?'];
+const headPos = (P) => { P.updateMatrixWorld(true); return new THREE.Vector3().setFromMatrixPosition(P.userData.head.matrixWorld); };
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.0, X0, 0); E.hemi.intensity = 1.5; scene.fog.far = 200; scene.fog.near = 50;
+  hero.visible = false; friend.visible = false; plate.visible = carrot.visible = broc.visible = false; idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0); setFace(hero, 'neutral'); setFace(friend, 'neutral'); hero.userData.torso.rotation.set(0, 0, 0);
+  tags.forEach(l => { l.visible = false; l.scale.set(1.6, 0.6, 1); }); qm.visible = false;
+  meat.visible = false; bear.visible = false; mouse.visible = false; grid.visible = false; pile.visible = false;
+  panda.visible = true; panda.position.set(X0, 0, 0); panda.rotation.set(0, 0, 0); poseP(panda, t); placeStalk(panda); stalk.visible = true;
+  const hp = headPos(panda);
+  const showMeat = (x, y, z, s = 1) => { meat.visible = true; meat.position.set(x, y + Math.sin(t * 3) * 0.12, z); meat.rotation.set(0, 0, 0.3 + Math.sin(t * 2) * 0.1); meat.scale.setScalar(s); };
+  if (name === 'A' || name === 'B' || name === 'C' || name === 'D'){
+    H.question(Q);
+    // panda chews bamboo but eyes a floating drumstick
+    poseP(panda, t, { chew: 1, look: 0.35 }); placeStalk(panda);
+    showMeat(hp.x + 1.25, hp.y + 0.15, hp.z + 0.9, 0.55);
+    qm.visible = true; qm.position.set(hp.x + 1.15, hp.y + 1.05, hp.z + 0.9); qm.userData.set('?', '#ffffff', 'rgba(220,60,50,.9)');
+    if (name === 'A'){ camera.position.set(hp.x + sm(0.9, 0.6, k), hp.y - 0.2, hp.z + sm(4.6, 3.9, k)); camera.lookAt(hp.x + 0.6, hp.y + 0.6, hp.z); }
+    else { if (name === 'D') H.choices(CH, 0); else H.choices(CH, -1, name === 'B' ? u / 1.5 : 1);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      camera.position.set(X0 + 1.0 - u * 0.08, 2.6, 8.0 - u * 0.12); camera.lookAt(X0 + 0.6, 3.9, 0); }
+  } else if (name === 'E'){
+    poseP(panda, t, { chew: 1 }); placeStalk(panda);
+    hero.visible = true; hero.position.set(X0 + 2.6, 0, 2.6); hero.rotation.y = -0.6; setFace(hero, 'shock'); life(hero, t);
+    hero.userData.arms[0].rotation.x = -2.6; hero.userData.arms[1].rotation.x = -2.6;
+    H.question(['예? 대나무만', '먹는 줄 알았는데!']);
+    camera.position.set(X0 + sm(1.8, 1.4, k), sm(2.6, 2.8, k), sm(10, 9.2, k)); camera.lookAt(X0 + 1.2, 3.0, 1);
+  } else if (name === 'F'){
+    panda.position.set(X0 - 1.4, 0, 0); panda.rotation.y = 0.25; poseP(panda, t, { chew: 0, hold: 0 }); stalk.visible = false;
+    bear.visible = true; bear.position.set(X0 + 1.6, 0, -0.2); bear.rotation.y = -0.25;
+    tags[0].visible = true; tags[0].scale.set(2.2, 0.7, 1); tags[0].position.set(X0 + 0.1, 0.8, 1.5); tags[0].userData.set('우리는 곰 가족 🐻', '#1a1f3a', 'rgba(255,216,74,.95)');
+    H.question(['몸은 원래', '고기 먹는 동물 몸!']);
+    camera.position.set(X0 + sm(0.4, 0.1, k), sm(3.0, 3.2, k), sm(11, 10.2, k)); camera.lookAt(X0, 3.4, 0);
+  } else if (name === 'G'){
+    stalk.visible = true; panda.position.set(X0 + 2.6, 0, -1); panda.rotation.y = -0.4; poseP(panda, t, { chew: 1 }); placeStalk(panda);
+    grid.visible = true; grid.position.set(X0 - 0.6, 3.0, 1.5); const sh = Math.min(100, Math.floor(u / 0.012));
+    gcells.forEach((c, i) => { c.visible = i < sh; c.material = i === 99 ? RED : GRN; c.scale.setScalar(i === 99 ? 1.25 : 1); });
+    tags[0].visible = true; tags[0].scale.set(2.2, 0.7, 1); tags[0].position.set(X0 - 0.6, 0.85, 1.5); tags[0].userData.set('대나무 약 99%', '#ffffff', 'rgba(60,140,40,.92)');
+    H.question(['먹는 건', '약 99%가 대나무!']);
+    camera.position.set(X0 + sm(0.6, 0.2, k), 3.0, sm(10.5, 9.8, k)); camera.lookAt(X0 + 0.2, 3.3, 0);
+  } else if (name === 'H'){
+    panda.position.set(X0 + 0.6, 0, 0); poseP(panda, t, { chew: 1 }); placeStalk(panda);
+    pile.visible = true; pile.position.set(X0 - 1.6, 0, 1.4);
+    const hrs = Math.min(12, Math.max(1, Math.round(1 + 11 * ease(u / (len * 0.8)))));
+    tags[0].visible = true; tags[0].scale.set(1.7, 0.56, 1); tags[0].position.set(X0 - 1.0, 1.4, 1.8); tags[0].userData.set('⏰ ' + hrs + '시간째', '#ffffff', 'rgba(220,60,50,.92)');
+    tags[1].visible = true; tags[1].scale.set(1.6, 0.52, 1); tags[1].position.set(X0 + 1.2, 0.6, 1.8); tags[1].userData.set('소화 약 1/5', '#1a1f3a', 'rgba(255,216,74,.95)');
+    H.question(['하루 약 12시간', '냠냠냠…']);
+    camera.position.set(X0 + sm(0.3, 0, k), sm(2.8, 3.0, k), sm(10, 9.2, k)); camera.lookAt(X0, 3.2, 0);
+  } else if (name === 'I'){
+    panda.position.set(X0 + 1.0, 0, -0.5); panda.rotation.y = -0.5; poseP(panda, t, { chew: 0, hold: 0, look: 0 }); stalk.visible = false;
+    panda.userData.head.rotation.x = 0.35;
+    mouse.visible = true; mouse.position.set(X0 - 1.2 + Math.sin(t * 3) * 0.15, 0, 1.4); mouse.rotation.y = 1.2;
+    tags[0].visible = true; tags[0].scale.set(2.2, 0.66, 1); tags[0].position.set(X0 - 1.2, 1.2, 1.4); tags[0].userData.set('가끔 쥐·작은 새', '#ffffff', 'rgba(220,60,50,.92)');
+    H.question(['야생에선 가끔!', '고기도 먹어요']);
+    camera.position.set(X0 + sm(0.2, 0, k), sm(2.6, 2.8, k), sm(9.5, 8.8, k)); camera.lookAt(X0, 2.8, 0);
+  } else { // J tease: picky friend pushes away veggies, only wants one thing
+    panda.position.set(X0 + 3.6, 0, -1.6); panda.rotation.y = -0.5; poseP(panda, t, { chew: 1 }); placeStalk(panda);
+    friend.visible = true; friend.position.set(X0 + 0.1, 0, 2.2); friend.rotation.y = 0.35; life(friend, t);
+    setFace(friend, 'angry'); friend.userData.head.rotation.y = -0.5 + Math.sin(t * 5) * 0.2;
+    friend.userData.arms[0].rotation.set(-1.4, 0, 0.1); friend.userData.arms[1].rotation.set(-1.4, 0, -0.1);
+    plate.visible = true; plate.position.set(X0 + 0.5, 1.6, 3.3);
+    carrot.visible = true; carrot.position.set(X0 + 0.35, 1.75, 3.3); carrot.rotation.set(0, 0, Math.PI / 2);
+    broc.visible = true; broc.position.set(X0 + 0.75, 1.7, 3.35);
+    tags[0].visible = true; tags[0].scale.set(1.4, 0.5, 1); tags[0].position.set(X0 + 0.0, 3.75, 2.4); tags[0].userData.set('싫어! 🙅', '#ffffff', 'rgba(220,60,50,.92)');
+    hero.visible = true; hero.position.set(X0 + 2.4, 0, 2.8); hero.rotation.y = -0.8; setFace(hero, 'happy'); hero.userData.arms[1].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.arms[1].rotation.z = 0.2;
+    hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    H.question(['편식하는 친구 태그!', '판다도 너처럼 편식해~']);
+    camera.position.set(X0 + 1.3 + sm(0.3, 0, k), 3.0, sm(11.5, 10.7, k)); camera.lookAt(X0 + 1.3, 3.0, 2.0);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,142 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, walk, idle, hero as mkHero, crowdPerson, label, ease, lerp, setFace, life, tree } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+// ---------- jungle ----------
+const X0 = 500;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0x4f8a3a)); ground.rotation.x = -Math.PI / 2; ground.position.set(X0, 0, 0); ground.receiveShadow = true; scene.add(ground);
+for (let i = 0; i < 14; i++){ const t = tree(1.4 + (i % 3) * 0.3); t.userData.leaf.material = mat([0x2f7a2a, 0x3a8a34, 0x2a6a26][i % 3]); t.position.set(X0 - 45 + i * 7 + (i % 2) * 2, 0, -14 - (i % 3) * 7); scene.add(t); }
+// big tree with branch for the monkey
+const trunk = box(1.4, 9, 1.4, 0x6a4a2a); trunk.position.set(X0 - 3.2, 4.5, -1.5); scene.add(trunk);
+const branch = box(7, 0.5, 0.6, 0x6a4a2a); branch.position.set(X0 + 0.2, 4.6, -0.6); scene.add(branch);
+const canopy = new THREE.Mesh(new THREE.IcosahedronGeometry(4.5, 0), mat(0x2f7a2a)); canopy.position.set(X0 - 3, 10.5, -2.5); canopy.castShadow = true; scene.add(canopy);
+const vines = []; for (let i = 0; i < 4; i++){ const v = box(0.08, 3 + i * 0.6, 0.08, 0x3a7a2a); v.position.set(X0 - 1 + i * 1.6, 4.6 - (1.5 + i * 0.3), -0.9); scene.add(v); vines.push(v); }
+// ---------- howler monkey ----------
+const FUR = 0xa8481e, FACE = 0x2a1a14, BEARD = 0x8a3a18;
+function makeMonkey(s = 1){
+  const g = new THREE.Group(); const body = new THREE.Group(); g.add(body);
+  const torso = box(0.95, 1.2, 0.8, FUR); torso.position.y = 0.6; body.add(torso);
+  const head = new THREE.Group(); head.position.set(0, 1.55, 0.05); body.add(head);
+  const hb = box(0.9, 0.8, 0.8, FUR); head.add(hb);
+  const face = box(0.62, 0.55, 0.1, FACE); face.position.set(0, -0.02, 0.42); head.add(face);
+  const eyes = []; for (const sx of [-1, 1]){ const w = box(0.16, 0.12, 0.05, 0xffffff); w.position.set(sx * 0.15, 0.1, 0.48); const b = box(0.08, 0.09, 0.06, 0x000000); b.position.set(sx * 0.15, 0.1, 0.5); head.add(w, b); eyes.push(w, b); }
+  const brow = box(0.5, 0.06, 0.06, 0x000000); brow.position.set(0, 0.22, 0.5); head.add(brow);
+  const mouth = box(0.36, 0.3, 0.06, 0x7a1010); mouth.position.set(0, -0.18, 0.49); head.add(mouth);
+  const teeth = box(0.3, 0.05, 0.07, 0xffffff); teeth.position.set(0, -0.06, 0.5); head.add(teeth);
+  const sac = box(0.7, 0.5, 0.6, BEARD); sac.position.set(0, -0.5, 0.15); head.add(sac);
+  const arms = [], legs = [];
+  for (const sx of [-1, 1]){
+    const a = new THREE.Group(); a.position.set(sx * 0.58, 1.05, 0); const am = box(0.28, 1.1, 0.28, FUR); am.position.y = -0.5; a.add(am); body.add(a); arms.push(a);
+    const l = new THREE.Group(); l.position.set(sx * 0.3, 0.05, 0.1); const lm = box(0.3, 0.8, 0.3, FUR); lm.position.y = -0.35; l.add(lm); body.add(l); legs.push(l);
+  }
+  const tail = []; let prev = body; for (let i = 0; i < 6; i++){ const seg = new THREE.Group(); const sb = box(0.14, 0.14, 0.45, FUR); sb.position.z = -0.22; seg.add(sb); seg.position.set(0, i === 0 ? 0.2 : 0, i === 0 ? -0.4 : -0.44); prev.add(seg); prev = seg; tail.push(seg); }
+  g.userData = { body, head, mouth, teeth, sac, arms, legs, tail }; g.scale.setScalar(s); scene.add(g); return g;
+}
+// shout: 0..1 how wide the mouth opens
+function poseM(M, t, { shout = 1, sit = 1, ph = 0 } = {}){ const u = M.userData;
+  const o = shout * (0.75 + 0.25 * Math.sin(t * 9 + ph));
+  u.mouth.scale.set(1 + o * 0.5, 0.4 + o * 1.4, 1); u.mouth.position.y = -0.18 - o * 0.08; u.teeth.visible = o > 0.3;
+  u.sac.scale.set(1 + o * 0.35, 1 + o * 0.5, 1 + o * 0.45); u.sac.position.y = -0.5 - o * 0.12;
+  u.head.rotation.x = -0.25 * shout + Math.sin(t * 2 + ph) * 0.04;
+  u.arms.forEach((a, i) => { a.rotation.set(sit ? -0.6 : 0, 0, (i ? -1 : 1) * 0.25); });
+  u.legs.forEach(l => l.rotation.x = sit ? -1.4 : 0);
+  u.tail.forEach((s, i) => { s.rotation.x = i === 0 ? -1.0 : 0.25 + Math.sin(t * 2 + i + ph) * 0.08; });
+}
+const monkey = makeMonkey(1.3);
+const pack = [makeMonkey(1.0), makeMonkey(1.0), makeMonkey(1.0)];
+// sound rings
+const rings = []; for (let i = 0; i < 5; i++){ const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 6, 48), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, depthWrite: false })); scene.add(r); rings.push(r); }
+function waves(p, t, s = 1, dir = 0){ rings.forEach((r, i) => { const ph = (t * 1.1 + i / rings.length) % 1; r.visible = true; r.position.copy(p); r.rotation.set(0, dir, 0); r.scale.setScalar(s * (0.9 + ph * 2.6)); r.material.opacity = (1 - ph) * 0.75; }); }
+// labels
+const tags = [0, 1, 2, 3].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+// track (school field) for H
+const track = new THREE.Mesh(new THREE.TorusGeometry(5, 0.45, 6, 48), mat(0xc8553a)); track.rotation.x = -Math.PI / 2; track.scale.set(1.5, 1, 1); scene.add(track);
+const field = new THREE.Mesh(new THREE.CircleGeometry(4.5, 40), mat(0x6ab04a)); field.rotation.x = -Math.PI / 2; field.scale.set(1.5, 1, 1); scene.add(field);
+// people
+const hero = mkHero(); scene.add(hero);
+const friend = crowdPerson(0, 1); scene.add(friend);
+const mega = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.2, 16, 1, true), new THREE.MeshLambertMaterial({ color: 0xff5a3a, side: THREE.DoubleSide })); scene.add(mega);
+const bigMouth = box(0.5, 0.42, 0.05, 0x7a1010); scene.add(bigMouth);
+const CH = ['A 100m', 'B 1km', 'C 5km'];
+const Q = ['원숭이 목소리', '얼마나 멀리 들릴까?'];
+const headPos = (M) => { M.updateMatrixWorld(true); return new THREE.Vector3().setFromMatrixPosition(M.userData.head.matrixWorld); };
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.0, X0, 0); E.hemi.intensity = 1.5; scene.fog.far = 200; scene.fog.near = 50;
+  hero.visible = false; friend.visible = false; mega.visible = false; bigMouth.visible = false; idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0); setFace(hero, 'neutral'); setFace(friend, 'neutral'); hero.userData.torso.rotation.set(0, 0, 0);
+  rings.forEach(r => r.visible = false); tags.forEach(l => { l.visible = false; l.scale.set(1.6, 0.6, 1); });
+  track.visible = field.visible = false; pack.forEach(m => m.visible = false);
+  trunk.visible = branch.visible = canopy.visible = true; vines.forEach(v => v.visible = true);
+  monkey.visible = true; monkey.position.set(X0 + 0.4, 4.85, -0.6); monkey.rotation.set(0, 0, 0); poseM(monkey, t, { shout: 1 });
+  const w1 = (s = 1) => { const hp = headPos(monkey); waves(new THREE.Vector3(hp.x, hp.y - 0.3, hp.z + 1.0), t, s); };
+  if (name === 'A' || name === 'B' || name === 'C' || name === 'D'){
+    H.question(Q); w1(0.9);
+    if (name === 'A'){ camera.position.set(X0 + 0.4 + sm(0.4, 0.15, k), 6.7, sm(3.9, 3.3, k)); camera.lookAt(X0 + 0.4, 7.5, -0.6); }
+    else { if (name === 'D') H.choices(CH, 2); else H.choices(CH, -1, name === 'B' ? u / 1.5 : 1);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      camera.position.set(X0 + 1.2 - u * 0.08, 6.6, 7.2 - u * 0.12); camera.lookAt(X0 + 0.4, 8.1, -0.6); }
+  } else if (name === 'E'){
+    // hero far away still covering ears
+    monkey.position.set(X0 + 0.4, 4.85, -0.6); w1(1.6);
+    hero.visible = true; hero.position.set(X0 + 1.5, 0, 6.5); hero.rotation.y = -0.4; setFace(hero, 'shock'); life(hero, t);
+    hero.userData.arms[0].rotation.set(-2.9, 0, -0.5); hero.userData.arms[1].rotation.set(-2.9, 0, 0.5);
+    tags[0].visible = true; tags[0].scale.set(1.8, 0.6, 1); tags[0].position.set(X0 + 1.5, 4.0, 6.5); tags[0].userData.set('으악! 귀 아파!', '#ffffff', 'rgba(220,60,50,.9)');
+    H.info('예? 그렇게 멀리?!', '원숭이 소리가…', 0.42, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(4.0, 3.4, k), sm(3.0, 3.3, k), sm(15, 14, k)); camera.lookAt(X0 + 1.0, 2.8, 2);
+  } else if (name === 'F'){
+    // throat close-up: sac inflating
+    poseM(monkey, t, { shout: 0.5 + 0.5 * Math.abs(Math.sin(t * 2.5)) });
+    const hp = headPos(monkey);
+    tags[0].visible = true; tags[0].scale.set(2.0, 0.62, 1); tags[0].scale.set(1.5, 0.5, 1); tags[0].position.set(hp.x + 0.2, hp.y - 1.25, hp.z + 1.0); tags[0].userData.set('뼈 울림통 📢', '#1a1f3a', 'rgba(255,216,74,.95)');
+    waves(new THREE.Vector3(hp.x, hp.y - 0.25, hp.z + 0.8), t, 1.0);
+    H.question(['목 속 울림통', '= 확성기!']);
+    camera.position.set(hp.x + sm(1.0, 0.6, k), hp.y - 0.3, hp.z + sm(5.0, 4.3, k)); camera.lookAt(hp.x + 0.1, hp.y + 0.5, hp.z);
+  } else if (name === 'G'){
+    w1(1.5);
+    const hp = headPos(monkey);
+    tags[2].visible = true; tags[2].scale.set(2.4, 0.75, 1); tags[2].position.set(hp.x, hp.y - 2.6, hp.z + 0.8); tags[2].userData.set('육지 최강 목청 👑', '#1a1f3a', 'rgba(255,216,74,.95)');
+    H.question(['가장 시끄러운', '육지 동물로 꼽혀요']);
+    camera.position.set(X0 + sm(1.4, 0.8, k), sm(6.0, 6.3, k), sm(9.5, 8.6, k)); camera.lookAt(X0 + 0.4, 7.2, -0.6);
+  } else if (name === 'H'){
+    trunk.visible = branch.visible = canopy.visible = false; vines.forEach(v => v.visible = false); monkey.visible = false;
+    track.visible = field.visible = true; track.position.set(X0 + 60, 0.1, 0); field.position.set(X0 + 60, 0.05, 0);
+    hero.visible = true; const a = u * 3.2; hero.position.set(X0 + 60 + Math.cos(a) * 7.5, 0, Math.sin(a) * 5); hero.rotation.y = -a; walk(hero, t, 1.8, 0.9); setFace(hero, 'determined'); life(hero, t);
+    const laps = Math.min(25, Math.max(1, Math.round(1 + 24 * ease(u / (len * 0.85)))));
+    tags[0].visible = true; tags[0].scale.set(2.6, 0.85, 1); tags[0].position.set(X0 + 60, 1.2, 0); tags[0].userData.set(laps + '바퀴', '#ffffff', 'rgba(220,60,50,.92)');
+    H.question(['약 5km', '= 운동장 약 25바퀴']);
+    camera.position.set(X0 + 60 + sm(1, 0, k), sm(10, 9.5, k), sm(15, 14, k)); camera.lookAt(X0 + 60, 2.2, 0);
+  } else if (name === 'I'){
+    // dawn chorus
+    E.sky(0.75, 1); E.placeSun(0.18, X0, 0);
+    const pos = [[-2.2, 4.85, -0.6], [2.4, 4.85, -0.6], [-0.2, 4.85, -0.6]];
+    monkey.position.set(X0 + 0.9, 4.85, -0.6); poseM(monkey, t, { shout: 1, ph: 1 });
+    pack.forEach((m, i) => { m.visible = i < 2; m.position.set(X0 + pos[i][0], pos[i][1], pos[i][2]); poseM(m, t, { shout: 1, ph: i * 2 }); });
+    w1(1.3);
+    tags[0].visible = true; tags[0].scale.set(2.8, 0.8, 1); tags[0].position.set(X0 + 0.3, 4.0, 0.4); tags[0].userData.set('여긴 우리 자리야!', '#1a1f3a', 'rgba(255,216,74,.95)');
+    H.question(['아침마다 합창!', '우리 자리 알리기']);
+    camera.position.set(X0 + 0.3 + sm(0.5, 0, k), 6.4, sm(10.5, 9.8, k)); camera.lookAt(X0 + 0.3, 7.6, -0.6);
+  } else { // J tease
+    trunk.visible = true; branch.visible = true;
+    monkey.position.set(X0 + 0.4, 4.85, -0.6); poseM(monkey, t, { shout: 1 });
+    friend.visible = true; friend.position.set(X0 - 0.2, 0, 3.0); friend.rotation.y = 0.3; setFace(friend, 'shock'); life(friend, t);
+    friend.userData.arms[0].rotation.set(-1.5, 0, 0); friend.userData.arms[1].rotation.set(-0.3, 0, -0.2);
+    friend.userData.head.scale.setScalar(1);
+    friend.updateMatrixWorld(true); const fh = new THREE.Vector3().setFromMatrixPosition(friend.userData.head.matrixWorld);
+    mega.visible = true; mega.scale.setScalar(0.8); mega.position.set(fh.x - 0.75, fh.y - 0.4, fh.z + 0.9); mega.rotation.set(-Math.PI / 2, 0, 0); mega.rotateZ(0); 
+    bigMouth.visible = true; bigMouth.position.set(fh.x + 0.13, fh.y - 0.22, fh.z + 0.44); bigMouth.rotation.y = 0.3; bigMouth.scale.set(1, 1 + 0.5 * Math.abs(Math.sin(t * 9)), 1);
+    waves(new THREE.Vector3(fh.x - 0.75, fh.y - 0.4, fh.z + 1.7), t, 0.35);
+    hero.visible = true; hero.position.set(X0 + 2.1, 0, 3.4); hero.rotation.y = -0.8; setFace(hero, 'happy'); hero.userData.arms[1].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.arms[1].rotation.z = 0.2;
+    hero.userData.arms[0].rotation.set(-2.9, 0, -0.5);
+    hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    H.question(['목소리 큰 친구 태그!', '너보다 큰 목소리 찾았다~']);
+    camera.position.set(X0 + 0.8 + sm(0.3, 0, k), 3.4, sm(13.5, 12.6, k)); camera.lookAt(X0 + 0.8, 3.7, 2.0);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
