@@ -1,0 +1,115 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, walk, idle, armsUp, hero as mkHero, crowdPerson, person, buildTown, textTex, plane, label, ease, lerp, setFace, life } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const town = buildTown(scene);
+const cut = (u, d = 1.4) => Math.floor(u / d);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+// ---------- props ----------
+const gateL = box(0.5, 4.5, 0.5, 0x8a5a3a), gateR = box(0.5, 4.5, 0.5, 0x8a5a3a); gateL.position.set(34, 2.25, -3.2); gateR.position.set(34, 2.25, 3.2); scene.add(gateL, gateR);
+const gateSign = plane(6.4, 1.4, textTex(['가오 금지 마을'], { w: 640, h: 140, bg: '#fff4d8', fg: '#c0302a', size: 96 })); gateSign.position.set(34, 4.6, 0); gateSign.rotation.y = Math.PI / 2; scene.add(gateSign);
+const gateBack = box(0.2, 1.5, 6.6, 0x8a5a3a); gateBack.position.set(33.85, 4.6, 0); scene.add(gateBack);
+const signA = plane(3.2, 1.6, textTex(['가오 잡으면', '퐁! 추방'], { w: 400, h: 200, bg: '#fff4d8', fg: '#c0302a', size: 64 })); signA.position.set(-3, 2.6, -3.3); scene.add(signA);
+const signPost = box(0.2, 2, 0.2, 0x6a4a2a); signPost.position.set(-3, 1, -3.4); scene.add(signPost);
+const board = plane(3.4, 4.0, textTex(['우리 이장님', '', '?', '', '본 사람?'], { w: 340, h: 400, bg: '#f8f0dc', fg: '#2a2a3a', size: 56 })); board.position.set(6, 2.8, -3.3); scene.add(board);
+const boardPost = box(3.6, 0.3, 0.2, 0x6a4a2a); boardPost.position.set(6, 0.7, -3.4); scene.add(boardPost);
+// camp outside town (x 48..60)
+const CX = 52;
+const campSign = plane(4.2, 1.3, textTex(['가오 캠프'], { w: 420, h: 130, bg: '#2a2a3a', fg: '#ffd84a', size: 92 })); campSign.position.set(CX, 4.2, -4.2); scene.add(campSign);
+const cpost = box(0.25, 3.6, 0.25, 0x333333); cpost.position.set(CX, 1.8, -4.3); scene.add(cpost);
+const tents = []; for (let i = 0; i < 4; i++){ const t = new THREE.Mesh(new THREE.ConeGeometry(1.8, 2.4, 4), mat([0x3a3a46, 0x2a2a2a, 0x46323a, 0x30303a][i])); t.rotation.y = Math.PI / 4; t.position.set(CX - 6 + i * 4, 1.2, -7 - (i % 2) * 2); t.castShadow = true; scene.add(t); tents.push(t); }
+// ---------- people ----------
+const glassesOn = (p) => { const g = box(0.88, 0.24, 0.06, 0x111111); g.position.set(0, 0.08, 0.47); p.userData.head.add(g); p.userData.glasses = g; return p; };
+const hero = mkHero(); scene.add(hero);
+const harin = person({ shirt: 0xf07aa0, pants: 0x3a3a5a, hair: 0x2a1a10 }); const pony = box(0.35, 0.8, 0.3, 0x2a1a10); pony.position.set(0, 2.5, -0.6); harin.add(pony); scene.add(harin);
+const hyung = glassesOn(person({ shirt: 0x222222, pants: 0x2b3346, hair: 0x1a1a1a })); scene.add(hyung);
+const ajus = person({ shirt: 0x8a6a3a, pants: 0x3a3a3a, hair: 0x3a2a1a }); scene.add(ajus);
+const samch = person({ shirt: 0x4a8a4a, pants: 0x2b3346, hair: 0x1a1a1a }); scene.add(samch);
+const chief = glassesOn(person({ shirt: 0x6a4a8a, pants: 0x3a3a3a, hair: 0xe8e8e8 })); const sash = box(1.14, 0.28, 0.6, 0xd03030); sash.position.set(0, 1.55, 0); sash.rotation.z = 0.55; chief.add(sash);
+const sashT = plane(0.7, 0.3, textTex(['이장'], { w: 140, h: 60, bg: '#d03030', fg: '#ffffff', size: 48 })); sashT.position.set(0.05, 1.6, 0.31); sashT.rotation.z = 0.55; chief.add(sashT); scene.add(chief);
+const friend = glassesOn(crowdPerson(5, 1)); scene.add(friend);
+const crowd = []; for (let i = 0; i < 6; i++){ const p = crowdPerson(i, 0.92); scene.add(p); crowd.push(p); }
+const all = [hero, harin, hyung, ajus, samch, chief, friend, ...crowd];
+const tags = [0, 1, 2].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+const tag = (i, txt, x, y, z, w = 1.6, h = 0.6, col = '#ffffff', bg = 'rgba(220,60,70,.92)') => { const l = tags[i]; l.visible = true; l.scale.set(w, h, 1); l.position.set(x, y, z); l.userData.set(txt, col, bg); };
+// poses
+const flick = (p, t) => { p.userData.arms[1].rotation.set(-2.7, 0, 0.9); p.userData.head.rotation.z = -0.25 + Math.sin(t * 4) * 0.05; };
+const coolArm = (p) => { p.userData.arms[0].rotation.set(-1.4, 0, -0.9); p.userData.arms[1].rotation.set(-1.4, 0, 0.9); };
+const flex = (p, t) => { p.userData.arms[0].rotation.set(0, 0, -2.2); p.userData.arms[1].rotation.set(0, 0, 2.2); p.userData.torso.rotation.x = -0.1; };
+// launch: q 0..1+ seconds since launch → up and away
+function launch(p, q, x0, z0, dir = 1){ p.position.set(x0 + dir * q * 3, q * 9 - q * q * 1.2, z0 - q * 2); p.rotation.z = -dir * q * 6; armsUp(p, 2.8); setFace(p, 'shock'); }
+const pong = (p, i = 0) => { p.updateMatrixWorld(true); const v = new THREE.Vector3().setFromMatrixPosition(p.userData.head.matrixWorld); tag(i, '퐁!', v.x + 0.9, v.y + 0.8, v.z, 1.3, 0.75); };
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len); const c = cut(u);
+  H.reset(); E.sky(1); E.placeSun(1.1); town.setNight(0); E.hemi.intensity = 1.2; scene.fog.far = 180;
+  all.forEach(p => { p.visible = false; idle(p); p.rotation.set(0, 0, 0); p.position.set(0, 0, 0); setFace(p, 'neutral'); p.userData.torso.rotation.set(0, 0, 0); p.userData.head.rotation.set(0, 0, 0); p.userData.arms.forEach(a => a.rotation.set(0, 0, 0)); });
+  tags.forEach(l => l.visible = false);
+  const show = (p, x, z, ry = 0) => { p.visible = true; p.position.set(x, 0, z); p.rotation.y = ry; return p; };
+  if (name === 'A'){
+    H.question(['가오 잡으면', '추방되는 마을']);
+    show(hyung, 0, 0); launch(hyung, 0.45 + u * 0.3, 0, 0, -1); pong(hyung);
+    crowd.slice(0, 3).forEach((p, i) => { show(p, -2.6 - i * 1.0, -1.4 + i * 1.3, 1.5); setFace(p, 'shock'); p.userData.head.rotation.x = -0.6; life(p, t); });
+    camera.position.set(sm(9.5, 8.8, k), 2.2, 2.2); camera.lookAt(0, 3.6, -0.5);
+  } else if (name === 'B' || name === 'C' || name === 'D'){
+    const P = name === 'B' ? hyung : name === 'C' ? ajus : samch; const L = 1.3;
+    show(P, 0, 0, 1.2); life(P, t);
+    if (u < L){ setFace(P, 'smirk'); if (name === 'B') coolArm(P); else if (name === 'C') flick(P, t); else { flex(P, t); setFace(P, 'determined'); tag(1, '하나도 안 무서워!', 0.2, 4.0, 0, 2.6, 0.7, '#1a1f3a', 'rgba(255,255,255,.95)'); }
+      camera.position.set(3.8 - u * 0.3, 2.6, 2.0); camera.lookAt(0, 2.3, 0); }
+    else { launch(P, u - L, 0, 0, -1); pong(P);
+      camera.position.set(8.5, 2.2, 2.2); camera.lookAt(-0.5, 3.4 + (u - L) * 2, -0.5); }
+    if (name === 'D' && u < 0.9) tag(2, '예?', 0.6, 3.6, 1.0, 1.0, 0.6, '#1a1f3a', 'rgba(255,216,74,.95)');
+  } else if (name === 'E'){
+    crowd.forEach((p, i) => { show(p, -6 + i * 1.3, i % 2 ? 0.9 : -0.9, i % 2 ? 2.0 : 1.1); setFace(p, 'happy'); life(p, t); p.userData.arms[1].rotation.x = -2.2 + Math.sin(t * 7 + i) * 0.4; p.userData.torso.rotation.x = Math.sin(t * 8 + i) * 0.08; });
+    const p0 = crowd[2]; if (c % 2 === 1){ p0.rotation.z = 0.0; p0.userData.arms[0].rotation.x = -1.5; }
+    if (c % 2 === 0){ camera.position.set(sm(7.5, 7.0, k), 3.0, 2.3); camera.lookAt(-0.8, 2.0, 0); } else { camera.position.set(3.6, 2.4, 2.3); camera.lookAt(-1.5, 2.3, 0); }
+    tag(0, '솔직·웃김 ㅋㅋ', -1.0, 4.3, 0, 2.2, 0.65, '#1a1f3a', 'rgba(255,216,74,.95)');
+  } else if (name === 'F'){
+    crowd.slice(0, 2).forEach((p, i) => { show(p, [3.0, 4.0][i], -1.6 + (i % 2) * 0.5, Math.PI); setFace(p, 'neutral'); p.userData.arms[1].rotation.set(-2.6, 0, 0.6); p.userData.head.rotation.z = Math.sin(t * 2 + i) * 0.15; life(p, t); });
+    if (c % 2 === 0){ camera.position.set(6, 2.8, 2.3 - u * 0.1); camera.lookAt(6, 2.8, -3.3); }
+    else { camera.position.set(10.5, 2.6, 2.4); camera.lookAt(5.5, 2.5, -2.5); }
+  } else if (name === 'G'){
+    const x = lerp(-4, -0.8, ease(k)); show(hero, x, 0.6, Math.PI / 2); walk(hero, t); life(hero, t);
+    show(harin, lerp(4, 1.2, ease(k)), -0.6, -Math.PI / 2); walk(harin, t); life(harin, t);
+    if (k > 0.4){ setFace(hero, 'blush'); tag(0, '♥', x, 3.7 + Math.sin(t * 5) * 0.1, 0.6, 0.6, 0.6, '#ff4a6a', 'rgba(255,255,255,.9)'); }
+    camera.position.set(x - 4.5, 3.0, 1.9); camera.lookAt(x + 3, 2.0, -0.2);
+  } else if (name === 'H'){
+    show(hero, 0, 0, 0.3); setFace(hero, 'blush'); life(hero, t); hero.userData.head.rotation.x = 0.1;
+    show(harin, 2.6, -1.2, -0.5); life(harin, t);
+    tag(0, '멋있어 보이고 싶다…', 0.9, 3.45, 0.2, 1.6, 0.42, '#1a1f3a', 'rgba(255,255,255,.95)');
+    camera.position.set(sm(2.2, 1.9, k), 2.7, 2.4); camera.lookAt(0.4, 2.6, 0);
+  } else if (name === 'I'){
+    show(hero, 0, 0, 0.3); life(hero, t); setFace(hero, 'smirk'); if (u > 0.6) flick(hero, t);
+    show(harin, 2.6, -1.2, -0.5); life(harin, t); setFace(harin, u > 1.5 ? 'shock' : 'neutral');
+    if (c === 0){ camera.position.set(-0.3, 2.6, 2.4); camera.lookAt(0.2, 2.5, 0); } else { camera.position.set(4.4, 2.5, 2.3); camera.lookAt(0.6, 2.4, -0.4); }
+  } else if (name === 'J'){
+    show(hero, 0, 0); launch(hero, 0.1 + u * 0.4, 0, 0, -1); pong(hero);
+    show(harin, 2.6, -1.2, -0.5); setFace(harin, 'shock'); harin.userData.head.rotation.x = -0.5; armsUp(harin, 1.2); life(harin, t);
+    camera.position.set(7.5, 1.8, 2.2); camera.lookAt(0.5, 2.8 + u * 0.9, -0.5);
+  } else if (name === 'K'){
+    const q = Math.min(1, u / 1.0); show(hero, CX + 1, 1); hero.position.y = (1 - q) * 9; if (q < 1){ hero.rotation.z = (1 - q) * 4; armsUp(hero, 2.8); setFace(hero, 'shock'); } else { setFace(hero, 'shock'); hero.position.y = 0; hero.rotation.x = 0; }
+    [hyung, ajus, samch].forEach((p, i) => { show(p, CX - 3 + i * 3.4, -2.5, 0.1); setFace(p, 'smirk'); life(p, t); if (i === 0) coolArm(p); else if (i === 1) flick(p, t); else flex(p, t); });
+    camera.position.set(CX + sm(0.5, 0, k), 3.2, sm(10.5, 9.8, k)); camera.lookAt(CX, 2.8, -2);
+  } else if (name === 'L'){
+    show(chief, CX - 0.5, -2.5, u < 2.2 ? Math.PI : 0); flick(chief, t); life(chief, t);
+    show(hero, CX + 2, 0.6, -0.6); setFace(hero, 'neutral'); life(hero, t);
+    camera.position.set(CX + 1.6, 2.7, sm(4.5, 3.8, k)); camera.lookAt(CX - 0.3, 2.4, -2.5);
+  } else if (name === 'M'){
+    show(chief, CX - 0.5, -2.5, 0); setFace(chief, 'smirk'); flick(chief, t); life(chief, t);
+    show(hero, CX + 2, 0.6, -0.6); setFace(hero, 'shock'); armsUp(hero, 1.0); life(hero, t);
+    if (c === 0){ tag(0, '이장님!', CX - 0.5, 4.2, -2.5, 1.8, 0.7); camera.position.set(CX - 0.3, 2.6, 1.6); camera.lookAt(CX - 0.5, 2.2, -2.5); }
+    else { tag(0, '첫날 추방 1호', CX - 0.5, 4.3, -2.5, 2.4, 0.7, '#1a1f3a', 'rgba(255,216,74,.95)'); camera.position.set(CX + 2.2, 2.8, 5.5); camera.lookAt(CX + 0.4, 2.3, -1); }
+  } else { // N tease
+    show(friend, 40, 0, 0.35); setFace(friend, 'smirk'); flick(friend, t); life(friend, t); friend.position.y = Math.abs(Math.sin(t * 3)) * 0.05;
+    show(hero, 42.3, 0.6, -0.8); setFace(hero, 'happy'); hero.userData.arms[1].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.arms[1].rotation.z = 0.2; hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    tag(0, '추방 1순위!', 40, 4.0, 0, 1.9, 0.65);
+    H.question(['가오 잡는 친구 태그!', '너는 추방 1순위~']);
+    camera.position.set(41.1 + sm(0.3, 0, k), 2.5, sm(9.5, 8.8, k)); camera.lookAt(41.1, 2.4, 0.3);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
