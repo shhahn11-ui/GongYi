@@ -1,0 +1,156 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, walk, idle, hero as mkHero, crowdPerson, label, ease, lerp, setFace, life, tree } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+// ---------- savanna ----------
+const X0 = 500, X1 = 900;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 300), mat(0xc9b061)); ground.rotation.x = -Math.PI / 2; ground.position.set(X0, 0, 0); ground.receiveShadow = true; scene.add(ground);
+for (let i = 0; i < 16; i++){ const t = tree(1.2 + (i % 3) * 0.3); t.userData.leaf.material = mat([0x6a8a2a, 0x7a9a34, 0x5a7a26][i % 3]); t.userData.leaf.scale.set(1.6, 0.5, 1.6); t.position.set(X0 - 120 + i * 16 + (i % 2) * 5, 0, -18 - (i % 3) * 8); scene.add(t); }
+const tufts = []; for (let i = 0; i < 90; i++){ const g = box(0.35, 0.5 + (i % 3) * 0.2, 0.35, [0xa89a40, 0x8a9a3a, 0xb8a850][i % 3]); g.position.set(X0 - 120 + (i * 37) % 240, 0.25, -7 + ((i * 13) % 14)); scene.add(g); tufts.push(g); }
+// ---------- cheetah ----------
+const FUR = 0xe8b04a, SPOT = 0x2a1a10;
+function makeCheetah(s = 1){
+  const g = new THREE.Group(); const body = new THREE.Group(); g.add(body);
+  const torso = box(2.4, 0.8, 0.75, FUR); torso.position.y = 1.35; body.add(torso);
+  const belly = box(2.0, 0.2, 0.7, 0xf6e6c0); belly.position.y = 0.95; body.add(belly);
+  for (let i = 0; i < 14; i++){ const sp = box(0.14, 0.14, 0.05, SPOT); const side = i % 2 ? 1 : -1; sp.position.set(-1.0 + (i * 0.37) % 2.0, 1.2 + ((i * 7) % 5) * 0.08, side * 0.39); body.add(sp); const top = box(0.14, 0.05, 0.14, SPOT); top.position.set(-1.0 + (i * 0.53) % 2.1, 1.76, -0.25 + ((i * 3) % 5) * 0.12); body.add(top); }
+  const head = new THREE.Group(); head.position.set(1.45, 1.7, 0); body.add(head);
+  const hb = box(0.7, 0.6, 0.62, FUR); head.add(hb);
+  const snout = box(0.3, 0.3, 0.4, 0xf6e6c0); snout.position.set(0.42, -0.12, 0); head.add(snout);
+  const nose = box(0.1, 0.1, 0.16, 0x1a1010); nose.position.set(0.58, -0.02, 0); head.add(nose);
+  const ears = []; for (const sz of [-1, 1]){ const e = box(0.14, 0.2, 0.16, FUR); e.position.set(-0.1, 0.36, sz * 0.22); head.add(e); ears.push(e); }
+  const eyes = []; for (const sz of [-1, 1]){ const w = box(0.06, 0.16, 0.16, 0xffffff); w.position.set(0.36, 0.1, sz * 0.17); const b = box(0.07, 0.1, 0.08, 0x111111); b.position.set(0.38, 0.1, sz * 0.19); const tear = box(0.04, 0.3, 0.05, SPOT); tear.position.set(0.37, -0.12, sz * 0.24); head.add(w, b, tear); eyes.push(w, b); }
+  const tongue = box(0.06, 0.25, 0.14, 0xe05a6a); tongue.position.set(0.5, -0.38, 0); tongue.visible = false; head.add(tongue);
+  const legs = []; const LP = [[0.85, 0.3], [0.85, -0.3], [-0.85, 0.3], [-0.85, -0.3]];
+  for (const [x, z] of LP){ const l = new THREE.Group(); l.position.set(x, 1.1, z); const lm = box(0.22, 1.1, 0.22, FUR); lm.position.y = -0.55; l.add(lm); body.add(l); legs.push(l); }
+  const tail = []; let prev = body; for (let i = 0; i < 6; i++){ const seg = new THREE.Group(); const sb = box(0.4, 0.12, 0.12, i % 2 ? SPOT : FUR); sb.position.x = -0.2; seg.add(sb); seg.position.set(i === 0 ? -1.2 : -0.4, i === 0 ? 1.55 : 0, 0); prev.add(seg); prev = seg; tail.push(seg); }
+  const heat = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 0.9), new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0, depthWrite: false })); heat.position.y = 1.35; body.add(heat);
+  g.userData = { body, head, legs, tail, tongue, heat, torso }; g.scale.setScalar(s); scene.add(g); return g;
+}
+// mode: run / stand / crouch / pant
+function poseC(C, t, mode = 'run', ph = 0){ const u = C.userData; u.tongue.visible = mode === 'pant'; u.heat.material.opacity = 0;
+  u.body.position.y = 0; u.body.rotation.z = 0; u.head.rotation.set(0, 0, 0);
+  if (mode === 'run'){ const w = t * 16 + ph;
+    u.legs[0].rotation.z = Math.sin(w) * 1.0; u.legs[1].rotation.z = Math.sin(w + 0.4) * 1.0; u.legs[2].rotation.z = Math.sin(w + Math.PI) * 1.0; u.legs[3].rotation.z = Math.sin(w + Math.PI + 0.4) * 1.0;
+    u.body.position.y = Math.abs(Math.sin(w)) * 0.25; u.body.rotation.z = Math.sin(w) * 0.08;
+    u.tail.forEach((s, i) => s.rotation.z = i === 0 ? 0.2 : Math.sin(w * 0.5 + i) * 0.12);
+  } else if (mode === 'crouch'){ u.legs.forEach((l, i) => l.rotation.z = (i < 2 ? -0.5 : 0.5) + Math.sin(t * 3 + i) * 0.1); u.body.position.y = -0.4; u.head.rotation.z = -0.2;
+    u.tail.forEach((s, i) => s.rotation.z = i === 0 ? 0.4 : 0.05);
+  } else { u.legs.forEach(l => l.rotation.z = 0); u.tail.forEach((s, i) => s.rotation.z = i === 0 ? 0.9 : 0.25 + Math.sin(t * 2 + i) * 0.1);
+    if (mode === 'pant'){ u.body.position.y = -0.15; u.torso.scale.y = 1 + Math.sin(t * 14) * 0.06; u.head.rotation.z = -0.25 + Math.sin(t * 14) * 0.04; u.heat.material.opacity = 0.18 + 0.1 * Math.sin(t * 6); }
+  }
+  if (mode !== 'pant') u.torso.scale.y = 1;
+}
+const cheetah = makeCheetah(1.0);
+// gazelles
+function makeGazelle(){ const g = new THREE.Group(); const body = box(1.4, 0.55, 0.5, 0xc08a4a); body.position.y = 1.2; g.add(body); const wb = box(1.3, 0.15, 0.52, 0xf6eee0); wb.position.y = 0.98; g.add(wb);
+  const neck = box(0.25, 0.7, 0.25, 0xc08a4a); neck.position.set(0.7, 1.6, 0); neck.rotation.z = -0.3; g.add(neck); const hd = box(0.45, 0.28, 0.28, 0xc08a4a); hd.position.set(0.95, 1.95, 0); g.add(hd);
+  for (const z of [-0.1, 0.1]){ const hn = box(0.06, 0.5, 0.06, 0x2a2a2a); hn.position.set(0.85, 2.3, z); hn.rotation.z = 0.3; g.add(hn); }
+  const legs = []; for (const [x, z] of [[0.5, 0.15], [0.5, -0.15], [-0.5, 0.15], [-0.5, -0.15]]){ const l = new THREE.Group(); l.position.set(x, 0.95, z); const lm = box(0.1, 0.95, 0.1, 0xb07a3a); lm.position.y = -0.47; l.add(lm); g.add(l); legs.push(l); }
+  g.userData = { legs }; scene.add(g); return g; }
+const gz = [makeGazelle(), makeGazelle()];
+function runG(g, t, ph = 0){ g.userData.legs.forEach((l, i) => l.rotation.z = Math.sin(t * 14 + ph + (i < 2 ? 0 : Math.PI)) * 0.8); }
+// car
+const car = new THREE.Group(); { const b = box(3.6, 0.9, 1.7, 0x2f6fd8); b.position.y = 0.75; car.add(b); const c = box(2.0, 0.7, 1.5, 0x9ad0ff); c.position.set(-0.2, 1.5, 0); car.add(c); for (const [x, z] of [[1.1, 0.85], [1.1, -0.85], [-1.1, 0.85], [-1.1, -0.85]]){ const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.3, 14), mat(0x1a1a1a)); w.rotation.x = Math.PI / 2; w.position.set(x, 0.38, z); car.add(w); } } scene.add(car);
+// speed lines
+const lines = []; for (let i = 0; i < 10; i++){ const l = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })); scene.add(l); lines.push(l); }
+function speed(x, y, z, t, on = true){ lines.forEach((l, i) => { l.visible = on; const ph = (t * 3 + i * 0.37) % 1; l.position.set(x - 1.6 - ph * 3.5, y + ((i * 0.29) % 1.3) - 0.3, z + 0.6 + (i % 3) * 0.1); l.material.opacity = (1 - ph) * 0.8; }); }
+// steam puffs
+const puffs = []; for (let i = 0; i < 8; i++){ const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })); scene.add(m); puffs.push(m); }
+function steam(p, t, on = true){ puffs.forEach((m, i) => { m.visible = on; const ph = (t * 0.8 + i / puffs.length) % 1; m.position.set(p.x + Math.sin(i * 2.1) * 0.6, p.y + ph * 2.2, p.z + Math.cos(i * 1.7) * 0.4); m.scale.setScalar(0.6 + ph * 1.4); m.material.opacity = (1 - ph) * 0.7; }); }
+// distance markers
+const markers = []; for (let i = 0; i < 4; i++){ const m = box(0.15, 1.6, 0.15, 0xffffff); scene.add(m); markers.push(m); }
+const tags = [0, 1, 2, 3].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+// ---------- classroom (tease) ----------
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat(0xb08a5a)); floor.rotation.x = -Math.PI / 2; floor.position.set(X1, 0.01, 0); scene.add(floor);
+const wall = box(30, 10, 0.4, 0xe8e0cc); wall.position.set(X1, 5, -6); scene.add(wall);
+const board = box(8, 3.2, 0.2, 0x2f5a3a); board.position.set(X1, 4.4, -5.7); scene.add(board);
+const desk = box(2.4, 0.15, 1.3, 0x9a6a3a); desk.position.set(X1 - 0.6, 1.25, 1.2); scene.add(desk);
+const deskLegs = []; for (const [x, z] of [[-1.05, -0.5], [1.05, -0.5], [-1.05, 0.5], [1.05, 0.5]]){ const l = box(0.12, 1.2, 0.12, 0x6a4a2a); l.position.set(X1 - 0.6 + x, 0.6, 1.2 + z); scene.add(l); deskLegs.push(l); }
+const books = []; for (let i = 0; i < 7; i++){ const b = box(0.9, 0.22, 0.65, [0xe05a4a, 0x4aa0e0, 0xf0c040, 0x6ac46a, 0xb070d0, 0xff8a3a, 0x3a8a8a][i]); b.position.set(X1 + 0.35, 1.44 + i * 0.23, 1.0); b.rotation.y = (i % 3 - 1) * 0.15; scene.add(b); books.push(b); }
+const sweat = []; for (let i = 0; i < 3; i++){ const d = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshLambertMaterial({ color: 0x7ac8ff })); scene.add(d); sweat.push(d); }
+const pencil = box(0.06, 0.06, 0.6, 0xf0c040); scene.add(pencil);
+const hero = mkHero(); scene.add(hero);
+const friend = crowdPerson(2, 1); scene.add(friend);
+const CH = ['A 20초', 'B 5분', 'C 1시간'];
+const Q = ['치타 전력 질주', '몇 초나 갈까?'];
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.0, X0, 0); E.hemi.intensity = 1.5; scene.fog.far = 220; scene.fog.near = 60;
+  hero.visible = false; friend.visible = false; idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0); setFace(hero, 'neutral'); setFace(friend, 'neutral'); hero.userData.torso.rotation.set(0, 0, 0); friend.userData.torso.rotation.set(0, 0, 0);
+  tags.forEach(l => { l.visible = false; l.scale.set(1.6, 0.6, 1); }); gz.forEach(g => { g.visible = false; g.rotation.set(0, 0, 0); }); car.visible = false; markers.forEach(m => m.visible = false);
+  speed(0, 0, 0, t, false); steam(new THREE.Vector3(), t, false); sweat.forEach(d => d.visible = false); pencil.visible = false;
+  cheetah.visible = true; cheetah.rotation.set(0, 0, 0);
+  if (name === 'A' || name === 'B' || name === 'C' || name === 'D'){
+    H.question(Q);
+    const cx = X0 - 20 + t * 9; cheetah.position.set(cx, 0, 0); poseC(cheetah, t, 'run');
+    speed(cx - 0.6, 1.5, 0, t);
+    tags[0].visible = true; tags[0].scale.set(1.5, 0.55, 1); tags[0].position.set(cx + 0.3, 3.0, 0.2); tags[0].userData.set('⏱ ?초', '#ffffff', 'rgba(220,60,50,.92)');
+    if (name === 'A'){ camera.position.set(cx + sm(2.4, 2.1, k), 2.3, sm(5.4, 4.8, k)); camera.lookAt(cx + 1.0, 2.2, 0); }
+    else { if (name === 'D') H.choices(CH, 0); else H.choices(CH, -1, name === 'B' ? u / 1.5 : 1);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      camera.position.set(cx + 1.0, 2.6, 8.6 - u * 0.1); camera.lookAt(cx + 0.6, 3.3, 0); }
+  } else if (name === 'E'){
+    const cx = X0 + 30 + u * 4; cheetah.position.set(cx, 0, -1.5); poseC(cheetah, t, 'pant');
+    hero.visible = true; hero.position.set(cx + 3.2, 0, 1.0); hero.rotation.y = -0.9; setFace(hero, 'shock'); life(hero, t);
+    hero.userData.arms[0].rotation.set(-2.9, 0, -0.4); hero.userData.arms[1].rotation.set(-2.9, 0, 0.4);
+    H.info('예? 제일 빠른데?!', '벌써 헥헥…', 0.42, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(cx + sm(2.2, 1.8, k), 2.6, sm(9.5, 8.6, k)); camera.lookAt(cx + 1.6, 2.2, 0);
+  } else if (name === 'F'){
+    const cx = X0 - 40 + u * 12; cheetah.position.set(cx, 0, 0); poseC(cheetah, t, 'run'); speed(cx - 0.6, 1.5, 0, t);
+    car.visible = true; car.position.set(cx - 0.3, 0, -2.6);
+    tags[0].visible = true; tags[0].scale.set(2.2, 0.65, 1); tags[0].position.set(cx + 0.3, 3.3, 0.3); tags[0].userData.set('시속 약 100km', '#1a1f3a', 'rgba(255,216,74,.95)');
+    tags[1].visible = true; tags[1].scale.set(1.5, 0.5, 1); tags[1].position.set(cx - 0.3, 2.6, -2.6); tags[1].userData.set('🚗 = 🐆', '#ffffff', 'rgba(30,60,150,.9)');
+    H.question(['자동차만큼', '빨라요!']);
+    camera.position.set(cx + sm(2.0, 1.4, k), 2.8, sm(10.5, 9.5, k)); camera.lookAt(cx, 2.0, -1.0);
+  } else if (name === 'G'){
+    // run then stop overheated at the 300m marker
+    const stopU = len * 0.35; const cx = X0 + 60 + Math.min(u, stopU) * 10 + Math.max(0, u - stopU) * 0.3;
+    cheetah.position.set(cx, 0, 0); poseC(cheetah, t, u < stopU ? 'run' : 'pant'); if (u < stopU) speed(cx - 0.6, 1.5, 0, t);
+    markers[0].visible = true; markers[0].position.set(X0 + 60 + stopU * 10 + 2.0, 0.8, 1.2);
+    tags[1].visible = true; tags[1].scale.set(1.4, 0.5, 1); tags[1].position.set(X0 + 60 + stopU * 10 + 2.0, 2.0, 1.2); tags[1].userData.set('약 300m', '#ffffff', 'rgba(220,60,50,.92)');
+    if (u >= stopU){ const hp = new THREE.Vector3(cx, 2.0, 0); steam(hp, t); tags[0].visible = true; tags[0].scale.set(1.9, 0.6, 1); tags[0].position.set(cx, 3.9, 0.3); tags[0].userData.set('뜨거워 🥵 헥헥', '#1a1f3a', 'rgba(255,216,74,.95)'); }
+    H.question(['약 300m 달리면', '몸이 뜨거워져요']);
+    camera.position.set(cx + 1.5, 2.8, sm(8.5, 7.5, k)); camera.lookAt(cx + 0.8, 2.3, 0);
+  } else if (name === 'H'){
+    const g = gz[0]; g.visible = true; g.position.set(X0 + 116, 0, -0.5); g.rotation.y = Math.PI;
+    const burst = len * 0.6; let cx;
+    if (u < burst){ cx = X0 + 110 + u * 0.8; poseC(cheetah, t, 'crouch'); }
+    else { cx = X0 + 110 + burst * 0.8 + (u - burst) * 6; poseC(cheetah, t, 'run'); speed(cx - 0.6, 1.5, 0, t); g.rotation.y = 0; g.position.x = X0 + 116 + (u - burst) * 4.5; runG(g, t); }
+    cheetah.position.set(cx, 0, 0);
+    tags[0].visible = true; tags[0].scale.set(1.9, 0.6, 1); tags[0].position.set(cx, 2.9, 0.3); tags[0].userData.set(u < burst ? '살금살금…' : '마지막에 반짝! ⚡', '#1a1f3a', 'rgba(255,216,74,.95)');
+    H.question(['몰래 다가가서', '마지막만 전력 질주']);
+    const mid = (cx + g.position.x) / 2 - 0.2; camera.position.set(mid, 2.6, sm(10.5, 9.8, k)); camera.lookAt(mid, 2.4, 0);
+  } else if (name === 'I'){
+    cheetah.position.set(X0 + 150, 0, 0); poseC(cheetah, t, 'stand');
+    gz[0].visible = true; gz[0].position.set(X0 + 150.6, 0, 1.3); gz[0].rotation.z = Math.PI / 2 * Math.min(1, u * 2); gz[0].position.y = 0.4;
+    gz[1].visible = true; gz[1].position.set(X0 + 152.5 + u * 1.2, 0, -3.0); runG(gz[1], t, 1);
+    tags[0].visible = true; tags[0].scale.set(1.2, 0.5, 1); tags[0].position.set(X0 + 150.3, 3.4, 1.3); tags[0].userData.set('성공 ✅', '#ffffff', 'rgba(40,150,70,.92)');
+    tags[1].visible = true; tags[1].scale.set(1.2, 0.5, 1); tags[1].position.set(X0 + 152.8 + u * 1.2, 3.2, -3.0); tags[1].userData.set('놓침 ❌', '#ffffff', 'rgba(220,60,50,.92)');
+    H.question(['사냥 성공은', '약 2번에 1번']);
+    camera.position.set(X0 + 151.2 + sm(0, 0.4, k), 3.0, sm(10, 9.2, k)); camera.lookAt(X0 + 151.4 + k * 0.4, 2.0, -0.5);
+  } else { // J tease: 벼락치기 friend at desk
+    cheetah.visible = false;
+    friend.visible = true; friend.position.set(X1 - 0.6, 0, 2.3); friend.rotation.y = Math.PI; setFace(friend, 'shock'); life(friend, t);
+    friend.rotation.y = 0; friend.position.set(X1 - 0.6, 0, -0.1);
+    friend.userData.arms[0].rotation.set(-1.2 + Math.sin(t * 24) * 0.25, 0, 0); friend.userData.arms[1].rotation.set(-1.3, 0, 0);
+    friend.updateMatrixWorld(true); const fh = new THREE.Vector3().setFromMatrixPosition(friend.userData.head.matrixWorld);
+    pencil.visible = true; pencil.position.set(X1 - 0.95 + Math.sin(t * 24) * 0.12, 1.42, 1.0); pencil.rotation.y = 0.6;
+    sweat.forEach((d, i) => { d.visible = true; const ph = (t * 1.6 + i / 3) % 1; d.position.set(fh.x + (i - 1) * 0.35, fh.y + 0.3 - ph * 0.6, fh.z + 0.45); });
+    speed(X1 - 0.3, 1.3, 0.8, t);
+    tags[0].visible = true; tags[0].scale.set(1.6, 0.6, 1); tags[0].position.set(X1 - 0.7, 3.35, 0.4); tags[0].userData.set('D-1 ⚡', '#ffffff', 'rgba(220,60,50,.92)');
+    tags[1].visible = true; tags[1].scale.set(1.4, 0.5, 1); tags[1].position.set(X1 + 0.6, 3.75, 1.0); tags[1].userData.set('🐆 20초!', '#1a1f3a', 'rgba(255,216,74,.95)');
+    hero.visible = true; hero.position.set(X1 + 2.3, 0, 1.6); hero.rotation.y = -0.9; setFace(hero, 'happy'); life(hero, t);
+    hero.userData.arms[1].rotation.set(-1.5 + Math.sin(t * 6) * 0.08, 0, 0.2); hero.userData.arms[0].rotation.set(-0.4, 0, 0.3); hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.05;
+    H.question(['벼락치기 친구 태그!', '치타도 20초만 반짝~']);
+    camera.position.set(X1 + 0.4 + sm(0.3, 0, k), 2.6, sm(8.6, 7.8, k)); camera.lookAt(X1 + 0.5, 2.4, 0.6);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
