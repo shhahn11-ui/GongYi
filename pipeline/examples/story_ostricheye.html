@@ -1,0 +1,128 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, idle, hero as mkHero, crowdPerson, label, ease, lerp, setFace, life, tree } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const X0 = 500;
+// ---------- savanna ----------
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 400), mat(0xd8c070)); ground.rotation.x = -Math.PI / 2; ground.position.set(X0, 0, 0); ground.receiveShadow = true; scene.add(ground);
+for (let i = 0; i < 10; i++){ const t = tree(1.0); t.userData.leaf.scale.set(1.6, 0.45, 1.6); t.position.set(X0 - 60 + i * 13 + (i % 3) * 3, 0, -30 - (i % 3) * 9); scene.add(t); }
+const grass = []; for (let i = 0; i < 60; i++){ const g = box(0.12, 0.5, 0.12, 0x9aa040); g.position.set(X0 - 30 + (i * 37 % 60), 0.25, -12 + (i * 23 % 30)); scene.add(g); grass.push(g); }
+// ---------- ostrich ----------
+const PINK = 0xe8b8a8;
+function eyeBall(r){ const g = new THREE.Group();
+  const w = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat(0xffffff)); g.add(w);
+  const iris = new THREE.Mesh(new THREE.SphereGeometry(r * 0.62, 20, 14), mat(0x6a3a1a)); iris.position.z = r * 0.72; iris.scale.z = 0.5; g.add(iris);
+  const pup = new THREE.Mesh(new THREE.SphereGeometry(r * 0.36, 16, 12), mat(0x111111)); pup.position.z = r * 0.9; pup.scale.z = 0.4; g.add(pup);
+  const hl = new THREE.Mesh(new THREE.SphereGeometry(r * 0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); hl.position.set(r * 0.2, r * 0.25, r * 0.95); g.add(hl);
+  return g; }
+function makeOstrich(){
+  const g = new THREE.Group(); const b = new THREE.Group(); g.add(b);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1.6, 18, 14), mat(0x2a2624)); body.scale.set(1.0, 0.8, 1.3); body.position.set(0, 3.6, 0); body.castShadow = true; b.add(body);
+  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 10), mat(0xf4f0e8)); tail.position.set(0, 4.0, -1.9); b.add(tail);
+  const wings = []; for (const s of [-1, 1]){ const w = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 10), mat(0xf4f0e8)); w.scale.set(0.4, 0.6, 1.0); w.position.set(s * 1.5, 3.8, -0.6); b.add(w); wings.push(w); }
+  const neck = new THREE.Group(); neck.position.set(0, 4.4, 1.3); b.add(neck);
+  const n1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 3.0, 10), mat(PINK)); n1.position.y = 1.5; neck.add(n1);
+  const head = new THREE.Group(); head.position.set(0, 3.15, 0.15); neck.add(head);
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), mat(PINK)); hd.scale.set(1, 0.9, 1.15); head.add(hd);
+  const beak = box(0.34, 0.14, 0.6, 0xd8a070); beak.position.set(0, -0.12, 0.6); head.add(beak);
+  const eyes = []; for (const s of [-1, 1]){ const e = eyeBall(0.22); e.position.set(s * 0.3, 0.1, 0.22); e.rotation.y = s * 0.7; head.add(e); eyes.push(e);
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.235, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(PINK)); lid.position.copy(e.position); lid.rotation.y = s * 0.7; lid.visible = false; head.add(lid); e.userData.lid = lid;
+    const lash = box(0.3, 0.04, 0.05, 0x222222); lash.position.set(s * 0.33, 0.34, 0.32); lash.rotation.z = -s * 0.3; head.add(lash); }
+  const legs = []; for (const s of [-1, 1]){ const p = new THREE.Group(); p.position.set(s * 0.5, 2.6, 0); const u = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.14, 1.3, 8), mat(PINK)); u.position.y = -0.65; const l = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.4, 8), mat(PINK)); l.position.set(0, -1.9, 0); const f = box(0.4, 0.12, 0.6, PINK); f.position.set(0, -2.55, 0.2); p.add(u, l, f); b.add(p); legs.push(p); }
+  g.userData = { b, neck, head, eyes, legs, wings }; scene.add(g); return g;
+}
+const os = makeOstrich();
+function poseO(t, { run = 0, bob = 1 } = {}){ const u = os.userData;
+  u.legs.forEach((l, i) => l.rotation.x = run ? Math.sin(t * 14 + i * Math.PI) * 0.8 : 0);
+  u.b.position.y = run ? Math.abs(Math.sin(t * 14)) * 0.25 : 0; u.neck.rotation.x = run ? 0.5 : Math.sin(t * 3) * 0.08 * bob;
+  u.head.rotation.y = Math.sin(t * 2.3) * 0.25 * bob; u.head.rotation.x = run ? -0.4 : 0;
+  const bl = (t % 2.6) < 0.13; u.eyes.forEach(e => e.userData.lid.visible = bl);
+  u.wings.forEach((w, i) => w.rotation.z = run ? (i ? 1 : -1) * (0.3 + Math.sin(t * 14) * 0.3) : 0); }
+// ---------- props ----------
+const bigEye = eyeBall(1.25); scene.add(bigEye);
+const ball = new THREE.Mesh(new THREE.SphereGeometry(1.0, 24, 18), mat(0xfaf4e0)); scene.add(ball);
+const brain = new THREE.Group(); { const c = 0xd89a8a; for (let i = 0; i < 9; i++){ const s = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), mat(i % 2 ? c : 0xc88070)); s.position.set(((i % 3) - 1) * 0.38, Math.floor(i / 3) * 0.3 - 0.3, (i % 2) * 0.15); brain.add(s); } } scene.add(brain);
+const walnut = new THREE.Group(); { for (let i = 0; i < 2; i++){ const s = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), mat(0x9a6a3a)); s.scale.set(0.55, 1, 0.9); s.position.x = (i - 0.5) * 0.46; walnut.add(s); } } scene.add(walnut);
+const ruler = box(5.6, 0.1, 0.4, 0xffd84a); scene.add(ruler);
+const lion = new THREE.Group(); { const bd = box(1.8, 0.9, 0.8, 0xd89a40); bd.position.y = 1.0; const hd = box(0.8, 0.8, 0.8, 0xd89a40); hd.position.set(1.1, 1.4, 0); const mane = box(1.1, 1.1, 0.95, 0x8a5020); mane.position.set(0.95, 1.4, 0); lion.add(bd, mane, hd); for (const x of [-0.6, 0.6]) for (const z of [-0.3, 0.3]){ const l = box(0.25, 0.6, 0.25, 0xd89a40); l.position.set(x, 0.3, z); lion.add(l); } } scene.add(lion);
+const lines = Array.from({ length: 6 }, () => { const l = box(1.8, 0.06, 0.06, 0xffffff); scene.add(l); return l; });
+const others = [0, 1, 2].map(i => { const g = new THREE.Group(); const b = box([2.6, 1.6, 0.9][i], [1.6, 1.1, 0.7][i], 1.2, [0x9a9aa0, 0xc8a060, 0x8a6a4a][i]); b.position.y = [2.2, 1.6, 0.9][i]; const hd = box([1.2, 0.6, 0.5][i], [1.0, 0.6, 0.5][i], 0.9, [0x9a9aa0, 0xc8a060, 0x8a6a4a][i]); hd.position.set([1.6, 1.0, 0.6][i], [2.6, 2.3, 1.2][i], 0); g.add(b, hd);
+  for (const x of [-0.6, 0.6]){ const l = box(0.3, [1.4, 1.2, 0.6][i], 0.3, [0x8a8a90, 0xb89050, 0x7a5a3a][i]); l.position.set(x * [1, 0.6, 0.4][i], [0.7, 0.6, 0.3][i], 0); g.add(l); } scene.add(g); return g; });
+const tags = [0, 1, 2, 3, 4].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+function tag(i, txt, p, w = 2.6, h = 0.85, col = '#ffd84a', bg){ const l = tags[i]; l.visible = true; l.scale.set(w, h, 1); l.position.copy(p); l.userData.set(txt, col, bg); }
+const hero = mkHero(); scene.add(hero);
+const friend = crowdPerson(4, 1); scene.add(friend);
+const fEyes = [-1, 1].map(s => { const e = eyeBall(0.26); e.position.set(s * 0.22, 0.08, 0.42); friend.userData.head.add(e); return e; });
+const CH = ['A 눈', 'B 뇌'];
+const Q = ['타조는 눈이 클까,', '뇌가 클까?'];
+const headW = () => { os.updateMatrixWorld(true); return os.userData.head.getWorldPosition(new THREE.Vector3()); };
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.0, X0, 0); E.hemi.intensity = 1.45; scene.fog.near = 60; scene.fog.far = 240;
+  hero.visible = friend.visible = false; idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0);
+  tags.forEach(l => l.visible = false); lines.forEach(l => l.visible = false); others.forEach(o => o.visible = false);
+  bigEye.visible = ball.visible = brain.visible = walnut.visible = ruler.visible = lion.visible = false;
+  os.visible = true; os.position.set(X0, 0, 0); os.rotation.set(0, 0, 0); os.scale.setScalar(1); poseO(t);
+  if (name === 'A' || name === 'B' || name === 'C' || name === 'D' || name === 'E'){
+    os.rotation.y = 0.35; const h = headW();
+    if (name === 'A' || name === 'E'){ H.question(Q);
+      const zoom = name === 'E' ? 1 : 0; os.userData.head.rotation.y = 0.2 + Math.sin(t * 6) * 0.15;
+      tag(0, '눈?', V(h.x + 0.7, h.y - 0.55, h.z + 0.9), 0.6, 0.38, '#ffffff', 'rgba(224,58,58,.92)'); tag(1, '뇌?', V(h.x - 0.2, h.y + 0.85, h.z + 0.3), 0.9, 0.55, '#1a1f3a', 'rgba(255,216,74,.95)');
+      if (name === 'E'){ tag(0, '눈 > 뇌!', V(h.x + 0.1, h.y + 0.75, h.z + 0.4), 1.0, 0.38, '#ffffff', 'rgba(40,170,80,.95)'); tags[1].visible = false; os.userData.eyes.forEach(e => e.scale.setScalar(1 + 0.25 * ease(Math.min(1, u / 0.5)))); }
+      else os.userData.eyes.forEach(e => e.scale.setScalar(1));
+      camera.position.set(h.x + sm(1.4, 1.1, k) - zoom * 0.3, h.y - 0.35, h.z + sm(3.4, 3.0, k) - zoom * 0.6); camera.lookAt(h.x, h.y + 0.55, h.z);
+    } else { H.question(Q); os.userData.eyes.forEach(e => e.scale.setScalar(name === 'D' ? 1.3 : 1));
+      if (name === 'D'){ H.choices(CH, 0); }
+      else H.choices(CH, -1, name === 'B' ? u / 1.5 : 1);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      camera.position.set(h.x + 1.6 - u * 0.06, h.y - 0.5, h.z + 4.0 - u * 0.08); camera.lookAt(h.x, h.y + 1.0, h.z); }
+  } else if (name === 'F'){
+    os.visible = false; const g = ease(Math.min(1, u / 0.8));
+    bigEye.visible = true; bigEye.position.set(X0 - 1.4, 3.0, 0); bigEye.rotation.y = 0.15; bigEye.scale.setScalar(g);
+    ball.visible = u > 0.9; ball.position.set(X0 + 1.6, 2.75, 0); ball.scale.setScalar(ease(Math.min(1, (u - 0.9) / 0.5)));
+    tag(0, '타조 눈 약 5cm', V(X0 - 1.4, 1.2, 0.8), 3.0, 0.85); if (u > 1.2) tag(1, '탁구공 4cm', V(X0 + 1.6, 1.2, 0.8), 2.4, 0.8, '#ffffff');
+    H.info('지름 약 5cm', '탁구공보다 커요!', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(0.3, 0, k), 3.0, sm(10.5, 9.8, k)); camera.lookAt(X0, 3.0, 0);
+  } else if (name === 'G'){
+    os.visible = false;
+    bigEye.visible = true; bigEye.position.set(X0 - 1.5, 3.0, 0); bigEye.rotation.y = 0.2;
+    const g = ease(Math.min(1, u / 0.6)); brain.visible = true; brain.position.set(X0 + 1.5, 2.8, 0); brain.scale.setScalar(0.95 * g);
+    walnut.visible = u > 1.2; walnut.position.set(X0 + 1.5, 1.2, 0.6); walnut.scale.setScalar(1.1);
+    tag(0, '눈알 1개', V(X0 - 1.5, 4.8, 0.5), 2.2, 0.75, '#ffffff'); tag(1, '뇌 전체', V(X0 + 1.5, 4.0, 0.5), 2.0, 0.75, '#ffffff');
+    if (u > 1.2) tag(2, '= 호두 크기', V(X0 + 1.5, 0.35, 1.0), 2.4, 0.75);
+    H.info('뇌 < 눈알 1개', '뇌는 호두만 해요', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(-0.3, 0, k), 3.0, sm(10.5, 9.8, k)); camera.lookAt(X0, 2.9, 0);
+  } else if (name === 'H'){
+    os.position.set(X0, 0, 0); os.rotation.y = 0.5;
+    others.forEach((o, i) => { o.visible = true; o.position.set(X0 - 5 - i * 3.2, 0, 2 + i * 0.6); o.rotation.y = 0.5; });
+    const h = headW(); tag(0, '눈 크기 1등!', V(h.x - 2.4, h.y - 0.4, h.z), 2.6, 0.85, '#ffffff', 'rgba(224,58,58,.92)');
+    tag(1, '육지 동물', V(X0 - 7, 3.8, 3), 2.2, 0.75, '#ffffff');
+    H.info('육지 동물 중', '눈이 가장 커요!', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 - 1.5 + sm(0.5, 0, k), 4.6, sm(16.5, 15.5, k)); camera.lookAt(X0 - 1.8, 5.2, 0);
+  } else if (name === 'I'){
+    const x = X0 - 6 + u * 4; os.position.set(x, 0, 0); os.rotation.y = Math.PI / 2; poseO(t, { run: 1 });
+    lion.visible = true; lion.position.set(X0 - 22, 0, -4); lion.rotation.y = 0.3;
+    lines.forEach((l, i) => { l.visible = true; l.position.set(x - 2.6 - (i % 3) * 0.8 - ((t * 8 + i) % 1.5), 3.0 + (i % 3) * 0.5, (i > 2 ? 0.6 : -0.6)); });
+    tag(0, '시속 약 70km', V(x, 1.0, 1.8), 3.2, 0.95); tag(1, '적 발견!', V(X0 - 22, 3.2, -4), 2.0, 0.7, '#ffffff', 'rgba(224,58,58,.92)');
+    H.info('멀리 있는 적도 먼저 보고', '휙 달아나요!', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(x - 0.2, 5.0, 18); camera.lookAt(x - 1.2, 4.6, -1);
+  } else { // J tease: big-eyed friend
+    os.position.set(X0 + 4, 0, -5); os.rotation.y = -0.4;
+    friend.visible = true; friend.position.set(X0 - 1.1, 0, 2.2); friend.rotation.y = 0.35; setFace(friend, 'blush');
+    const s = 1.25 + Math.sin(t * 5) * 0.08; fEyes.forEach(e => e.scale.setScalar(s)); friend.userData.head.rotation.z = Math.sin(t * 2) * 0.06; friend.userData.lid.visible = false;
+    hero.visible = true; hero.position.set(X0 + 1.6, 0, 2.6); hero.rotation.y = -0.8; setFace(hero, 'happy');
+    hero.userData.arms[1].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.arms[1].rotation.z = 0.25; hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    tag(0, '왕눈!', V(X0 - 1.3, 3.6 + Math.sin(t * 4) * 0.08, 2.4), 1.4, 0.6, '#ffffff', 'rgba(224,58,58,.92)');
+    H.question(['눈 큰 친구 태그!', '너보다 큰 눈 찾았다~']);
+    camera.position.set(X0 + sm(0.8, 0.4, k), sm(3.0, 2.9, k), sm(11.5, 10.5, k)); camera.lookAt(X0 + 0.4, 3.0, 0.5);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
