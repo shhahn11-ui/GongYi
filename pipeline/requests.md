@@ -5,3 +5,4 @@
 - 2026-12-14 | - | (댓글 못 읽음 — Windsor 읽기 중단: Free 플랜 계정 1개인데 instagram+youtube 2개 연결) | - — 요청 주제 없이 기존 방식으로 선택
 - 2026-12-15 | - | (댓글 못 읽음 — Windsor 읽기 중단 7일째: Free 플랜 계정 1개인데 instagram+youtube 2개 연결) | - — 요청 주제 없이 기존 방식으로 선택
 - 2026-12-16 | - | (댓글 못 읽음 — Windsor 읽기 중단 8일째: Free 플랜 계정 1개인데 instagram+youtube 2개 연결) | - — 요청 주제 없이 기존 방식으로 선택
+- 2026-12-17 | - | (댓글 못 읽음 — Windsor 읽기 중단 9일째: Free 플랜 계정 1개인데 instagram+youtube 2개 연결) | - — 요청 주제 없이 기존 방식으로 선택
