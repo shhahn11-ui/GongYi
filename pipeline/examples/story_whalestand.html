@@ -1,0 +1,132 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, textCanvas, idle, hero as mkHero, crowdPerson, label, ease, lerp, setFace, life } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+const X0 = 500;
+const SEA = new THREE.Color(0x2378b4), SKY = new THREE.Color(0x8fd0ff);
+const SURF = 13.2;
+const amb = new THREE.AmbientLight(0xffffff, 0); scene.add(amb);
+const front = new THREE.DirectionalLight(0xdff2ff, 0); front.position.set(X0, 12, 60); front.target.position.set(X0, 6, 0); scene.add(front, front.target);
+const sleepFace = (() => { const { g, t } = textCanvas(128, 128); g.fillStyle = '#f2c38b'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#1b1b1b'; g.fillStyle = '#1b1b1b'; g.lineCap = 'round'; g.lineWidth = 8;
+  for (const x of [43, 85]){ g.beginPath(); g.arc(x, 50, 11, Math.PI * 0.15, Math.PI * 0.85); g.stroke(); }
+  g.beginPath(); g.ellipse(60, 94, 9, 11, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#8fd0ff'; g.beginPath(); g.ellipse(74, 108, 5, 9, 0, 0, Math.PI * 2); g.fill(); t.needsUpdate = true; return t; })();
+// ---------- sea floor + surface seen from below ----------
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0xd8c890)); floor.rotation.x = -Math.PI / 2; floor.position.set(X0, -6, 0); floor.receiveShadow = true; scene.add(floor);
+const surf = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0x9adcff, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })); surf.rotation.x = Math.PI / 2; surf.position.set(X0, SURF, 0); scene.add(surf);
+const rays = []; for (let i = 0; i < 7; i++){ const r = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 22), new THREE.MeshBasicMaterial({ color: 0xcff0ff, transparent: true, opacity: 0.16, depthWrite: false })); r.position.set(X0 - 15 + i * 5, SURF - 9, -8 + (i % 3) * 2); r.rotation.z = 0.25; scene.add(r); rays.push(r); }
+const bubbles = []; for (let i = 0; i < 26; i++){ const b = new THREE.Mesh(new THREE.SphereGeometry(0.12 + (i % 3) * 0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd8f0ff, transparent: true, opacity: 0.7 })); scene.add(b); bubbles.push(b); }
+function bub(t, c){ bubbles.forEach((b, i) => { const ph = (t * 0.25 + i / 26) % 1; b.visible = true; b.position.set(c.x - 9 + (i * 7.3) % 18 + Math.sin(t + i) * 0.3, -4 + ph * 16, c.z - 4 + (i * 3.1) % 8); }); }
+// ---------- sperm whale (vertical sleeper) ----------
+const WC = 0x8297b4, WD = 0x6a7e98;
+function makeSperm(){
+  const g = new THREE.Group(); const body = new THREE.Group(); g.add(body);
+  const head = box(2.8, 3.4, 5.0, WC); head.position.set(0, 0, 5.0); body.add(head);
+  const torso = box(2.8, 3.1, 5.0, WC); torso.position.set(0, -0.1, 0); body.add(torso);
+  const hump = box(0.8, 0.6, 1.2, WD); hump.position.set(0, 1.6, -1.2); body.add(hump);
+  const tailP = new THREE.Group(); tailP.position.set(0, -0.2, -2.5); body.add(tailP);
+  const stock = box(1.9, 2.0, 3.2, WC); stock.position.set(0, 0, -1.6); tailP.add(stock);
+  const stock2 = box(1.1, 1.2, 2.2, WC); stock2.position.set(0, 0, -4.0); tailP.add(stock2);
+  const fl = new THREE.Group(); fl.position.set(0, 0, -5.0); tailP.add(fl);
+  for (const s of [-1, 1]){ const f = box(2.4, 0.25, 1.3, WD); f.position.set(s * 1.3, 0, -0.4); f.rotation.y = s * 0.25; fl.add(f); }
+  const jawP = new THREE.Group(); jawP.position.set(0, -1.75, 3.0); body.add(jawP);
+  const jaw = box(0.75, 0.45, 4.4, 0x5a6576); jaw.position.set(0, 0, 2.2); jawP.add(jaw);
+  const eyes = [], lids = [];
+  for (const s of [-1, 1]){ const w = box(0.06, 0.9, 0.95, 0xffffff); w.position.set(s * 1.42, -0.6, 3.3); const p = box(0.07, 0.55, 0.5, 0x111111); p.position.set(s * 1.45, -0.6, 3.45); body.add(w, p); eyes.push(w, p);
+    const ld = box(0.1, 0.95, 1.0, WD); ld.position.set(s * 1.47, -0.6, 3.3); const ln = box(0.12, 0.16, 0.95, 0x14141c); ln.position.set(s * 1.5, -0.7, 3.3); body.add(ld, ln); lids.push(ld, ln);
+    const fin = box(0.2, 0.3, 1.4, WD); fin.position.set(s * 1.6, -1.2, 1.8); fin.rotation.z = s * -0.6; body.add(fin); }
+  g.rotation.x = -Math.PI / 2; g.scale.setScalar(0.7);
+  const piv = new THREE.Group(); piv.add(g); scene.add(piv);
+  piv.userData = { g, body, tailP, fl, jawP, lids, eyes }; return piv;
+}
+const whales = [0, 1, 2, 3].map(makeSperm);
+function poseW(w, t, { asleep = true, y = 7, x = X0, z = 0, ry = -Math.PI / 2, ph = 0, sway = 1 } = {}){ const u = w.userData; w.visible = true;
+  w.position.set(x, y + Math.sin(t * 1.2 + ph) * 0.18, z); w.rotation.set(0, ry, 0);
+  u.g.rotation.z = Math.sin(t * 0.9 + ph) * 0.05 * sway; u.tailP.rotation.x = Math.sin(t * 1.1 + ph) * 0.05; u.fl.rotation.x = Math.sin(t * 1.1 + ph - 0.8) * 0.1;
+  u.lids.forEach(l => l.visible = asleep); u.jawP.rotation.x = 0; }
+// head/eye world position helpers
+const eyeW = w => { w.updateMatrixWorld(true); return new THREE.Vector3().setFromMatrixPosition(w.userData.eyes[2].matrixWorld); };
+const tags = [0, 1, 2, 3, 4].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+function tag(i, txt, p, w = 2.6, h = 0.85, col = '#ffd84a', bg){ const l = tags[i]; l.visible = true; l.scale.set(w, h, 1); l.position.copy(p); l.userData.set(txt, col, bg); }
+const zz = (i, p, t, s = 1) => tag(i, 'Zzz', new THREE.Vector3(p.x + Math.sin(t * 2) * 0.2 * s, p.y + ((t * 0.6) % 1) * 0.8 * s, p.z), 1.9 * s, 0.85 * s, '#ffffff', 'rgba(70,90,170,.85)');
+// ---------- boat ----------
+const boat = new THREE.Group(); { const hull = box(7, 1.4, 2.6, 0xc8423a); hull.position.y = 0; const deck = box(6.6, 0.3, 2.4, 0xf2f2f2); deck.position.y = 0.8; const cab = box(2.2, 1.6, 1.8, 0xffffff); cab.position.set(-1, 1.7, 0); boat.add(hull, deck, cab); } scene.add(boat);
+// ---------- people (tease) ----------
+const hero = mkHero(); scene.add(hero);
+const friend = crowdPerson(2, 1); scene.add(friend);
+const pole = box(0.18, 6, 0.18, 0xb8b8c0); pole.position.set(X0 + 299.3, 3, 2.4); scene.add(pole);
+const bar = box(4, 0.14, 0.14, 0xb8b8c0); bar.position.set(X0 + 300, 4.3, 2.4); scene.add(bar);
+const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 160), mat(0x2f86c8)); water.rotation.x = -Math.PI / 2; water.position.set(X0 + 300, 0.05, -90); scene.add(water);
+const beach = new THREE.Mesh(new THREE.PlaneGeometry(200, 60), mat(0xe8d8a0)); beach.rotation.x = -Math.PI / 2; beach.position.set(X0 + 300, 0.02, 10); scene.add(beach);
+const CH = ['A 누워서', 'B 엎드려서', 'C 서서'];
+const Q = ['향유고래는', '어떻게 잘까?'];
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.1, X0, 0); E.hemi.intensity = 1.6;
+  scene.background.copy(SEA); scene.fog.color.copy(SEA); scene.fog.near = 30; scene.fog.far = 120;
+  hero.visible = friend.visible = pole.visible = bar.visible = false; idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0);
+  tags.forEach(l => l.visible = false); bubbles.forEach(b => b.visible = false); whales.forEach(w => w.visible = false); boat.visible = false;
+  surf.visible = true; rays.forEach(r => r.visible = true); amb.intensity = 1.1; front.intensity = 1.2;
+  const w0 = whales[0];
+  if (name === 'A' || name === 'B' || name === 'C'){
+    H.question(Q); bub(t, V(X0, 0, 2));
+    poseW(w0, t, {});
+    const ep = eyeW(w0);
+    if (name === 'A'){ zz(0, V(ep.x + 2.0, ep.y + 1.0, ep.z + 0.8), t, 1.0);
+      tag(1, '서 있는데 자는 중?!', V(ep.x - 0.2, ep.y - 2.3, ep.z + 0.6), 4.4, 1.0, '#ffffff', 'rgba(224,90,130,.92)');
+      camera.position.set(X0 + sm(0.5, 0, k), sm(9.6, 9.8, k), sm(11.5, 10.2, k)); camera.lookAt(X0 - 0.3, 9.8, 0); }
+    else { H.choices(CH, -1, name === 'B' ? u / 1.5 : 1); zz(0, V(ep.x + 1.6, ep.y + 1.3, ep.z + 0.5), t, 1.2);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      camera.position.set(X0 + 1 - u * 0.12, 4.0, 25 - u * 0.3); camera.lookAt(X0, 6.8, 0); }
+  } else if (name === 'D'){
+    H.question(Q); H.choices(CH, 2); bub(t, V(X0, 0, 2));
+    [[-5, -3, 0.2], [0, 0, 1.3], [5, -2, 2.1]].forEach(([dx, dz, ph], i) => poseW(whales[i], t, { x: X0 + dx, z: dz, ph }));
+    camera.position.set(X0 + sm(1, 0, k), 4.2, sm(31, 28, k)); camera.lookAt(X0, 7.2, 0);
+  } else if (name === 'E'){
+    bub(t, V(X0, 0, 2)); poseW(w0, t, {}); const ep = eyeW(w0);
+    tag(0, '?!', V(ep.x + 2.2, ep.y + 2.0, ep.z + 0.5), 1.6, 1.2, '#ffffff', 'rgba(224,90,130,.92)'); zz(1, V(ep.x - 2.0, ep.y + 1.6, ep.z + 0.5), t, 1);
+    H.info('바닷속에서 꼿꼿이!', '', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(-6, -4, k), sm(2.5, 3.5, k), sm(13, 12, k)); camera.lookAt(X0, 7.0, 0);
+  } else if (name === 'F'){
+    poseW(w0, t, { sway: 0.5, x: X0 - 3 }); bub(t, V(X0, 0, 2));
+    tag(0, '머리 ↑ 물 위쪽', V(X0 + 2.6, 10.6, 1), 5.8, 1.6); tag(1, '꼬리 ↓ 아래', V(X0 + 2.4, 2.6, 1), 4.8, 1.5, '#ffffff');
+    
+    camera.position.set(X0 + sm(0.5, 0, k), 4.6, sm(24, 22, k)); camera.lookAt(X0, 7.4, 0);
+  } else if (name === 'G'){
+    bub(t, V(X0, 0, 2));
+    [[-7.5, -4, 0.2], [-2.5, -1, 1.3], [2.5, -3, 2.1], [7.5, 0, 3.3]].forEach(([dx, dz, ph], i) => { poseW(whales[i], t, { x: X0 + dx, z: dz, ph }); const ep = eyeW(whales[i]); zz(i, V(ep.x + 1.2, ep.y + 1.6, ep.z + 0.6), t + i * 0.4, 0.8); });
+    H.info('한 번에 약 10~15분', '나란히 둥둥 쿨쿨', 0.42, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(-1, 1, k), 3.6, sm(34, 31, k)); camera.lookAt(X0, 6.8, 0);
+  } else if (name === 'H'){
+    const hit = 1.6; const awake = u > hit;
+    poseW(w0, t, { asleep: !awake });
+    if (awake){ const s = Math.min(1, (u - hit) / 0.25); w0.position.y -= Math.sin(s * Math.PI) * 0.6; w0.userData.g.rotation.z = Math.sin((u - hit) * 25) * 0.08 * Math.max(0, 1 - (u - hit)); }
+    boat.visible = true; boat.position.set(X0 + sm(-12, -1.2, u / hit), SURF + 0.1, 0); boat.rotation.set(0, 0, 0);
+    const ep = eyeW(w0);
+    if (!awake) zz(0, V(ep.x + 1.6, ep.y + 1.2, ep.z + 0.5), t, 1);
+    else { tag(0, '툭!', V(X0 - 1.5, SURF - 1.8, 1.5), 2.2, 1.4, '#ffffff', 'rgba(224,60,60,.95)'); tag(1, '깜짝!', V(ep.x - 2.8, ep.y - 0.6, ep.z + 0.5), 3.2, 1.6, '#ffd84a', 'rgba(16,22,54,.9)'); }
+    H.info(awake ? '배가 부딪혀야 깸!' : '배가 다가와도 쿨쿨…', '', 0.42, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(1, 0, k), 4.2, sm(19, 17, k)); camera.lookAt(X0, 9.0, 0);
+  } else { // I tease
+    surf.visible = false; rays.forEach(r => r.visible = false); amb.intensity = 0; front.intensity = 0;
+    scene.background.copy(SKY); scene.fog.color.copy(SKY); scene.fog.near = 60; scene.fog.far = 260; E.placeSun(1.1, X0 + 300, 0);
+    pole.visible = bar.visible = true;
+    friend.visible = true; friend.position.set(X0 + 298.8, 0, 2.6); friend.rotation.y = 0.35; { const m = friend.userData.head.material[4]; if (m.map !== sleepFace){ m.map = sleepFace; m.needsUpdate = true; } }
+    friend.userData.arms[1].rotation.x = -2.9; friend.userData.arms[1].rotation.z = 0.1;
+    const fh = friend.userData.head; fh.rotation.x = 0.25 + Math.sin(t * 2.2) * 0.12; fh.rotation.z = Math.sin(t * 1.1) * 0.08;
+    friend.userData.lid.visible = false;
+    zz(0, V(X0 + 299.0, 4.1, 3.0), t, 0.8);
+    hero.visible = true; hero.position.set(X0 + 301.5, 0, 3.3); hero.rotation.y = -0.75; setFace(hero, 'happy');
+    hero.userData.arms[1].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.arms[1].rotation.z = 0.25; hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    H.question(['서서 조는 친구 태그!', '향유고래랑 자세 똑같아~']);
+    camera.position.set(X0 + 300 + sm(0.4, 0.1, k), sm(3.0, 2.9, k), sm(12.5, 11.5, k)); camera.lookAt(X0 + 300, 2.9, 1.5);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
