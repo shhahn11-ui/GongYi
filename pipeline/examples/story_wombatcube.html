@@ -1,0 +1,107 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, walk, idle, armsUp, hero as mkHero, crowdPerson, textCanvas, label, ease, lerp, setFace, life, tree } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const cut = (u, d = 1.4) => Math.floor(u / d);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+
+const X0 = 500;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0xa8bc62)); ground.rotation.x = -Math.PI / 2; ground.position.set(X0, 0, 0); ground.receiveShadow = true; scene.add(ground);
+for (let i = 0; i < 9; i++){ const tr = tree(1.2); tr.userData.leaf.material = mat(0x7a9a5a); tr.position.set(X0 - 40 + i * 10 + (i % 3) * 3, 0, -20 - (i % 3) * 8); scene.add(tr); }
+const FUR = 0x8a6a50, FD = 0x6a4e3a, FL = 0xb08e70, POO = 0x9a6436;
+function mkHead(){ const head = new THREE.Group(); const hb = box(1.9, 1.5, 1.5, FUR); head.add(hb);
+  const muz = box(1.2, 0.8, 0.5, FL); muz.position.set(0, -0.3, 0.9); head.add(muz); const nose = box(0.75, 0.42, 0.2, 0x2a1e1a); nose.position.set(0, -0.08, 1.18); head.add(nose);
+  for (const s of [-1, 1]){ const e = box(0.45, 0.5, 0.2, FD); e.position.set(s * 0.68, 0.92, -0.1); const ei = box(0.26, 0.3, 0.05, 0xd8a0a0); ei.position.set(s * 0.68, 0.9, 0.02); const ck = box(0.3, 0.16, 0.05, 0xff8a8a); ck.position.set(s * 0.78, -0.28, 0.76); head.add(e, ei, ck); }
+  const eyesO = [], eyesX = []; for (const s of [-1, 1]){ const w = box(0.36, 0.4, 0.05, 0xffffff); w.position.set(s * 0.55, 0.28, 0.77); const b = box(0.22, 0.28, 0.06, 0x111111); b.position.set(s * 0.53, 0.26, 0.8); head.add(w, b); eyesO.push(w, b);
+    for (const d of [-1, 1]){ const l = box(0.42, 0.09, 0.06, 0x111111); l.position.set(s * 0.55, 0.26 + d * 0.09, 0.79); l.rotation.z = s * d * 0.45; head.add(l); eyesX.push(l); } }
+  const mouth = box(0.44, 0.1, 0.05, 0x3a1a1a); mouth.position.set(0, -0.52, 1.17); head.add(mouth);
+  head.userData = { eyesO, eyesX, mouth }; return head; }
+function face(h, strain){ h.userData.eyesO.forEach(m => m.visible = !strain); h.userData.eyesX.forEach(m => m.visible = !!strain); h.userData.mouth.scale.set(strain ? 1.4 : 1, strain ? 1.8 : 1, 1); }
+// sitting wombat
+const sit = new THREE.Group(); const sHead = mkHead(); { const b = box(2.2, 2.1, 1.7, FUR); b.position.y = 1.05; const bl = box(1.5, 1.5, 0.1, FL); bl.position.set(0, 0.95, 0.88); sit.add(b, bl); sHead.position.set(0, 2.75, 0.25); sit.add(sHead);
+  for (const s of [-1, 1]){ const a = box(0.5, 1.2, 0.5, FD); a.position.set(s * 1.1, 1.2, 0.5); a.rotation.x = -0.7; const l = box(0.7, 0.6, 1.2, FD); l.position.set(s * 0.75, 0.2, 1.1); const f = box(0.7, 0.75, 0.2, FL); f.position.set(s * 0.75, 0.25, 1.75); sit.add(a, l, f); } } scene.add(sit);
+// walking wombat (faces +z)
+const wom = new THREE.Group(); const wHead = mkHead(), wLegs = []; { const b = box(2.3, 1.9, 3.3, FUR); b.position.y = 1.55; wom.add(b); const r = box(2.0, 1.6, 0.3, FD); r.position.set(0, 1.5, -1.7); wom.add(r); const tl = box(0.3, 0.3, 0.2, FL); tl.position.set(0, 2.2, -1.9); wom.add(tl);
+  wHead.position.set(0, 1.9, 2.1); wom.add(wHead); for (const [x, z] of [[-0.75, 1.1], [0.75, 1.1], [-0.75, -1.1], [0.75, -1.1]]){ const p = new THREE.Group(); p.position.set(x, 0.7, z); const l = box(0.65, 0.7, 0.7, FD); l.position.y = -0.35; p.add(l); wom.add(p); wLegs.push(p); } }
+const hole = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.1, 10, 24), mat(0xe89090)); hole.position.set(0, 1.45, -1.88); wom.add(hole); const hin = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), new THREE.MeshBasicMaterial({ color: 0x3a2020 })); hin.position.set(0, 1.45, -1.87); hin.rotation.y = Math.PI; wom.add(hin); scene.add(wom);
+// toilet
+const WH = 0xffffff; function mkToilet(){ const g = new THREE.Group(); const b = box(1.7, 1.2, 1.9, WH); b.position.y = 0.6; const s = box(2.1, 0.22, 2.3, 0xdfe8f2); s.position.y = 1.3; const tk = box(2.2, 1.9, 0.7, WH); tk.position.set(0, 2.0, -1.4); const ld = box(2.4, 0.2, 0.85, 0xdfe8f2); ld.position.set(0, 3.0, -1.4); const h = box(0.45, 0.14, 0.15, 0xb0bac8); h.position.set(-0.7, 2.6, -1.0); g.add(b, s, tk, ld, h); scene.add(g); return g; }
+const toilet = mkToilet();
+const roll = new THREE.Group(); { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.8, 20), mat(0xffffff)); c.rotation.z = Math.PI / 2; const st = box(0.12, 2.2, 0.12, 0x9aa4b0); st.position.y = -1.1; const sh = box(0.7, 0.9, 0.03, 0xffffff); sh.position.set(0, -0.5, 0.45); roll.add(st, c, sh); } scene.add(roll);
+// cubes
+const cubeM = mat(POO), cubes = Array.from({ length: 100 }, () => { const c = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), cubeM); c.castShadow = c.receiveShadow = true; const e = new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry), new THREE.LineBasicMaterial({ color: 0xe0b078 })); c.add(e); scene.add(c); return c; });
+// intestine blobs morph sphere -> cube
+const blobs = Array.from({ length: 5 }, () => { const g = new THREE.BoxGeometry(2, 2, 2, 10, 10, 10); const m = new THREE.Mesh(g, mat(0x9a6436, { side: THREE.DoubleSide })); m.userData.base = g.attributes.position.array.slice(); scene.add(m); return m; });
+function morph(b, m){ const p = b.geometry.attributes.position, a = b.userData.base; for (let i = 0; i < a.length; i += 3){ const L = Math.hypot(a[i], a[i + 1], a[i + 2]); for (let j = 0; j < 3; j++) p.array[i + j] = lerp(a[i + j] / L * 1.15, a[i + j] * 0.95, m); } p.needsUpdate = true; }
+const gut = new THREE.Group(); const back = box(30, 6.2, 0.4, 0xf0a0a8, { emissive: 0x502028 }); back.position.z = -2; gut.add(back); const bandT = [], bandB = []; for (let i = 0; i < 12; i++) for (const s of [-1, 1]){ const m = box(1.3, 1.3, 3.0, i % 2 ? 0xd85a6a : 0xff9aa8, { emissive: 0x401018 }); m.position.set(-8.4 + i * 1.5, s * 1.9, 0); gut.add(m); (s > 0 ? bandT : bandB).push(m); } scene.add(gut);
+const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.9, 0), mat(0x9a948a)); rock.scale.set(1.6, 1.0, 1.1); rock.castShadow = true; scene.add(rock); const slab = box(4.6, 0.4, 2.6, 0xa8a298); scene.add(slab);
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 14), mat(POO)); ball.castShadow = true; scene.add(ball);
+const wall = box(24, 14, 0.3, 0xcfe6f0, { emissive: 0x203038 }); wall.position.set(X0, 7, -2.6); scene.add(wall); const tiles = new THREE.Group(); for (let i = 0; i < 14; i++){ const a = box(0.06, 14, 0.02, 0xffffff); a.position.set(X0 - 10 + i * 1.6, 7, -2.42); const b = box(24, 0.06, 0.02, 0xffffff); b.position.set(X0, i * 1.1, -2.42); tiles.add(a, b); } scene.add(tiles); const tfl = box(24, 0.1, 14, 0xb8ccd8); tfl.position.set(X0, 0, 4); scene.add(tfl);
+const sweat = Array.from({ length: 5 }, () => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), mat(0x6ac8ff, { emissive: 0x2a78c0 })); scene.add(d); return d; });
+const tags = [0, 1, 2, 3].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+function tag(i, txt, x, y, z, w = 2.6, h = 0.85, col = '#ffd84a', bg){ const l = tags[i]; l.visible = true; l.scale.set(w, h, 1); l.position.set(x, y, z); l.userData.set(txt, col, bg); }
+function drops(t, x, y, z){ sweat.forEach((d, i) => { const ph = (t * 1.3 + i / 5) % 1, s = i % 2 ? 1 : -1; d.visible = true; d.position.set(x + s * (1.0 + ph * 0.8), y + 0.7 + Math.sin(ph * 3) * 0.5 - ph * 0.5, z + 0.5); }); }
+const hero = mkHero(); scene.add(hero); const friend = crowdPerson(3, 1); scene.add(friend);
+const CH = ['A 동글', 'B 길쭉', 'C 네모']; const Q = ['웜뱃 똥은', '무슨 모양일까?'];
+function cube(i, x, y, z, s, ry = 0){ const c = cubes[i]; c.visible = true; c.position.set(x, y, z); c.scale.setScalar(s); c.rotation.set(0, ry, 0); return c; }
+// wombat squeezing on the toilet
+function squeeze(t, strain = 1){ toilet.visible = sit.visible = roll.visible = true; toilet.position.set(X0, 0, 0); roll.position.set(X0 + 2.3, 2.4, 0.3); const b = Math.sin(t * 7); sit.position.set(X0 + Math.sin(t * 34) * 0.03 * strain, 1.4, 0.15); sit.scale.set(1 + b * 0.03, 1 - b * 0.04, 1); sHead.rotation.set(0.05 + b * 0.05, 0, Math.sin(t * 3) * 0.05); face(sHead, strain); if (strain) drops(t, X0, 4.2, 0.6); }
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.0, X0, 0); E.hemi.intensity = 1.45; scene.fog.far = 220; scene.fog.near = 60;
+  for (const o of [hero, friend, sit, wom, toilet, roll, gut, rock, slab, ball, wall, tiles, tfl, ...cubes, ...blobs, ...sweat, ...tags]) o.visible = false;
+  hole.visible = hin.visible = false; idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0); wom.rotation.set(0, 0, 0); wom.scale.setScalar(1); wHead.rotation.set(0, 0, 0); wLegs.forEach(l => l.rotation.x = 0); face(wHead, 0);
+  if (name === 'A' || name === 'B' || name === 'C'){
+    squeeze(t); H.question(Q);
+    if (name === 'A'){ tag(0, '끄으응…!', X0 + 0.35, 1.2, 2.8, 2.3, 0.85, '#ffffff', 'rgba(224,90,60,.95)'); camera.position.set(X0 + sm(1.6, 1.0, k), 3.8, sm(9.6, 8.4, k)); camera.lookAt(X0 + 0.1, 4.0, 0); }
+    else { H.choices(CH, -1, name === 'B' ? u / 1.5 : 1); if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      camera.position.set(X0 + sm(2.2, 1.2, k), 4.2, sm(13.5, 12.2, k)); camera.lookAt(X0, 4.2, 0); }
+  } else if (name === 'D'){
+    H.question(Q); H.choices(CH, 2); squeeze(t, 0); sit.position.x = X0; const p = ease(Math.min(1, u / 0.4)); const s = 1.5 * p + Math.sin(u * 9) * 0.04;
+    cube(0, X0, 1.0 + Math.abs(Math.sin(u * 5)) * 0.35 * (1 - k), 4.0, Math.max(0.01, s), 0.5 + u * 1.2);
+    camera.position.set(X0 + sm(2.0, 1.4, k), 4.2, sm(14, 13, k)); camera.lookAt(X0, 4.1, 0);
+  } else if (name === 'E'){
+    [[-1.5, 0.75, 0.4], [0.3, 0.75, -0.3], [-0.6, 2.2, 0.2]].forEach(([x, y, r], i) => cube(i, X0 + x, y + Math.abs(Math.sin(t * 5 + i)) * 0.12, 2, 1.45, r + Math.sin(t * 3 + i) * 0.1));
+    wom.visible = true; wom.position.set(X0 + 2.6, 0, -1.6); wom.rotation.y = -0.5; wHead.rotation.z = Math.sin(t * 5) * 0.1; tag(0, '진짜 네모!', X0 - 0.2, 4.1, 2.4, 2.8, 1.0);
+    camera.position.set(X0 + sm(0.8, 0.3, k), 3.2, sm(11.5, 10.4, k)); camera.lookAt(X0 + 0.3, 2.2, 1);
+  } else if (name === 'F'){
+    gut.visible = true; gut.position.set(X0, 4.4, 0); const q = Math.sin(t * 6); bandT.forEach((b, i) => b.position.y = 1.95 - Math.max(0, Math.sin(t * 6 + i)) * 0.3); bandB.forEach((b, i) => b.position.y = -1.95 + Math.max(0, Math.sin(t * 6 + i)) * 0.3);
+    blobs.forEach((b, i) => { const ph = ((u * 0.16 + i / 5) % 1); b.visible = true; const x = -5.5 + ph * 11; morph(b, ease(Math.min(1, Math.max(0, (x + 2.2) / 4.4)))); b.scale.setScalar(0.92 + q * 0.03); b.position.set(X0 + x, 4.4, 0.2); b.rotation.set(0, 0, 0); });
+    tag(0, '꾹꾹!', X0 + 0.0, 6.0, 2.2, 1.8, 0.78, '#ffffff', 'rgba(224,60,60,.95)'); tag(1, '동글동글', X0 - 1.8, 1.5, 2.2, 2.0, 0.78, '#ffffff', 'rgba(16,22,54,.9)'); tag(2, '각 잡힘!', X0 + 1.7, 1.5, 2.2, 2.0, 0.78, '#ffd84a', 'rgba(16,22,54,.9)');
+    H.info('웜뱃 장 속', '뻣뻣한 벽 + 말랑한 벽', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(0.3, -0.1, k), 4.3, sm(13, 12, k)); camera.lookAt(X0, 4.0, 0);
+  } else if (name === 'G'){
+    wom.visible = hole.visible = hin.visible = true; wom.position.set(X0, 0, 0); wom.rotation.y = Math.PI - 0.35 + Math.sin(t * 8) * 0.06;
+    for (let i = 0; i < 4; i++){ const a = (u * 1.1 + i / 4) % 1; cube(i, X0 - 0.65 - a * 0.4, Math.max(0.28, 1.45 + a * 0.6 - a * a * 2.6), 1.9 + a * 2.4, 0.25 + Math.min(1, a * 4) * 0.28, a * 2); }
+    tag(0, '출구는 동그라미 O', X0, 4.0, 2, 4.2, 1.1, '#ffffff', 'rgba(40,170,80,.95)'); tag(1, '네모 구멍 X', X0 + 0.1, -0.5, 3.6, 2.8, 0.85, '#ffffff', 'rgba(224,60,60,.95)');
+    camera.position.set(X0 + sm(0.9, 0.5, k), 2.6, sm(11.5, 10.5, k)); camera.lookAt(X0 + 0.1, 2.2, 0);
+  } else if (name === 'H'){
+    const n = Math.min(100, Math.floor(ease(Math.min(1, u / (len * 0.75))) * 100)); for (let i = 0; i < n; i++) cube(i, X0 - 2.2 + (i % 10) * 0.49, 0.25 + Math.floor(i / 10) * 0.49, -0.5, 0.47);
+    wom.visible = true; wom.position.set(X0 + 1.4, 0, 3.4); wom.scale.setScalar(0.6); wom.rotation.y = -0.45; wHead.rotation.z = Math.sin(t * 5) * 0.1;
+    tag(0, n + '개', X0 - 1.5, 1.2, 3.8, 2.0, 0.95, '#ffd84a', 'rgba(16,22,54,.9)'); H.info('하루 약 100개!', '많을 때 이만큼', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(0.7, 0.2, k), 3.4, sm(14, 13, k)); camera.lookAt(X0, 3.0, 0);
+  } else if (name === 'I'){
+    rock.visible = slab.visible = true; rock.position.set(X0 - 0.2, 1.0, 0); slab.position.set(X0 - 0.2, 2.55, 0); slab.rotation.z = -0.12;
+    const c = cube(0, X0 - 1.4, 3.4, 0.4, 1.1, 0.3); c.rotation.z = -0.12; c.rotation.y = 0.15;
+    const a = (u % 1.9) / 1.9; ball.visible = true; const x = 0.2 + a * 4.2; const on = x < 2.1; ball.position.set(X0 + x, on ? 3.3 - (x + 0.2) * 0.12 : Math.max(0.55, 3.0 - (x - 2.1) ** 2 * 1.6), 0.4); ball.rotation.z = -a * 9;
+    wom.visible = true; wom.scale.setScalar(0.55); wom.position.set(X0 - 1.2, 0, 3.6); wom.rotation.y = 0.5; wHead.rotation.x = -0.25;
+    tag(0, '네모: 딱!', X0 - 1.5, 4.8, 0.6, 2.4, 0.9, '#ffffff', 'rgba(40,170,80,.95)'); tag(1, '동글: 데굴데굴', X0 + 1.5, 4.8, 0.6, 2.9, 0.9, '#ffffff', 'rgba(224,60,60,.95)');
+    H.info('안 굴러가는 똥', '"여긴 내 땅!" 표시? (추측)', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(0.8, 0.4, k), 3.4, sm(13.5, 12.5, k)); camera.lookAt(X0 + 0.1, 3.0, 0);
+  } else {
+    wall.visible = tiles.visible = tfl.visible = toilet.visible = roll.visible = true; toilet.position.set(X0 - 0.9, 0, 0); roll.position.set(X0 + 0.9, 2.2, -0.6);
+    friend.visible = true; friend.position.set(X0 - 0.9, 0.5, 0.2 + Math.sin(t * 30) * 0.015); friend.userData.legs.forEach(l => l.rotation.x = -1.45); friend.userData.arms.forEach(a => a.rotation.x = -0.9); setFace(friend, 'determined'); friend.userData.head.rotation.x = 0.1 + Math.sin(t * 7) * 0.05; drops(t, X0 - 0.9, 3.0, 0.4); life(friend, t);
+    hero.visible = true; hero.position.set(X0 + 1.9, 0, 2.4); hero.rotation.y = -0.75; setFace(hero, 'happy'); hero.userData.arms[0].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    wom.visible = true; wom.scale.setScalar(0.45); wom.position.set(X0 - 1.75, 0, 3.6); wom.rotation.y = 0.35; wHead.rotation.z = Math.sin(t * 6) * 0.12; [[-0.6, 0.3], [0.0, 0.3], [-0.3, 0.85]].forEach(([x, y], i) => cube(i, X0 + x, y, 4.0, 0.54, 0.1 * i));
+    tag(0, '30분째…', X0 - 2.0, 4.3, 0.8, 1.9, 0.75, '#ffffff', 'rgba(224,90,60,.95)');
+    H.question(['화장실 오래 있는 친구 태그!', '네모 똥 동료 찾았다~']);
+    camera.position.set(X0 + sm(0.6, 0.2, k), sm(3.6, 3.4, k), sm(13, 12, k)); camera.lookAt(X0, 3.1, 0.5);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>

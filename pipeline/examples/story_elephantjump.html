@@ -1,0 +1,122 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, walk, idle, armsUp, hero as mkHero, crowdPerson, textCanvas, label, ease, lerp, setFace, life, tree } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const cut = (u, d = 1.4) => Math.floor(u / d);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+// ---------- savanna ----------
+const X0 = 500;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0xc8b860)); ground.rotation.x = -Math.PI / 2; ground.position.set(X0, 0, 0); ground.receiveShadow = true; scene.add(ground);
+for (let i = 0; i < 9; i++){ const t = tree(1.3); t.userData.leaf.scale.set(1.8, 0.45, 1.8); t.userData.leaf.material = mat(0x6a9a3a); t.position.set(X0 - 40 + i * 11 + (i % 3) * 3, 0, -22 - (i % 3) * 9); scene.add(t); }
+// ---------- elephant ----------
+const GR = 0xa4a4ae, GD = 0x80808a;
+function makeEle(){
+  const g = new THREE.Group(); const body = new THREE.Group(); body.position.y = 3.3; g.add(body);
+  const torso = box(3.2, 2.9, 4.8, GR); torso.castShadow = true; body.add(torso);
+  const legs = []; for (const [x, z] of [[-1.0, 1.6], [1.0, 1.6], [-1.0, -1.6], [1.0, -1.6]]){ const p = new THREE.Group(); p.position.set(x, -1.2, z); const l = box(0.95, 2.2, 0.95, GR); l.position.y = -1.0; l.castShadow = true; const toe = box(1.0, 0.18, 1.0, 0xd8d0c0); toe.position.y = -2.05; p.add(l, toe); body.add(p); legs.push(p); }
+  const tail = box(0.14, 1.3, 0.14, GD); tail.position.set(0, 0.2, -2.45); tail.rotation.x = 0.25; body.add(tail);
+  const head = new THREE.Group(); head.position.set(0, 0.7, 2.7); body.add(head);
+  const hb = box(2.3, 2.3, 1.7, GR); hb.castShadow = true; head.add(hb);
+  const ears = []; for (const s of [-1, 1]){ const ep = new THREE.Group(); ep.position.set(s * 1.1, 0.2, -0.3); const ear = box(0.16, 2.2, 1.9, 0x9a9aa4); ear.position.set(s * 0.1, -0.1, -0.9); ep.add(ear); const inner = box(0.05, 1.6, 1.3, 0xd8a0a8); inner.position.set(s * 0.19, -0.1, -0.9); ep.add(inner); ep.rotation.y = s * -0.9; head.add(ep); ears.push(ep); }
+  const eyesO = [], eyesC = [];
+  for (const s of [-1, 1]){ const w = box(0.34, 0.34, 0.06, 0xffffff); w.position.set(s * 0.62, 0.3, 0.86); const b = box(0.18, 0.22, 0.07, 0x111111); b.position.set(s * 0.6, 0.28, 0.9); head.add(w, b); eyesO.push(w, b);
+    const c = box(0.42, 0.08, 0.07, 0x222222); c.position.set(s * 0.62, 0.26, 0.88); c.rotation.z = s * 0.15; head.add(c); eyesC.push(c);
+    const tk = box(0.16, 0.16, 0.9, 0xf8f4e8); tk.position.set(s * 0.5, -0.95, 1.1); tk.rotation.x = 0.5; head.add(tk); }
+  const trunk = []; let par = head;
+  for (let i = 0; i < 6; i++){ const p = new THREE.Group(); p.position.set(0, i === 0 ? -0.5 : -0.5, i === 0 ? 0.85 : 0); const s = box(0.62 - i * 0.05, 0.55, 0.62 - i * 0.05, GR); s.position.y = -0.25; s.castShadow = true; p.add(s); par.add(p); trunk.push(p); par = p; }
+  g.userData = { body, head, legs, ears, eyesO, eyesC, trunk, tail }; scene.add(g); return g;
+}
+const ele = makeEle();
+function poseE(t, { sleep = 0, walkT = null, nod = 0, wide = 0 } = {}){ const u = ele.userData;
+  u.eyesO.forEach(m => m.visible = sleep < 0.5); u.eyesC.forEach(m => m.visible = sleep >= 0.5);
+  u.eyesO.forEach(m => m.scale.setScalar(1 + wide * 0.5));
+  u.legs.forEach((l, i) => { l.rotation.set(0, 0, 0); if (walkT !== null) l.rotation.x = Math.sin(walkT * 4 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.3; });
+  const n = nod ? (Math.sin(t * 2.4) * 0.5 + 0.5) : 0;
+  u.head.rotation.set(0.05 + n * 0.32 * nod, 0, 0);
+  u.trunk.forEach((p, i) => { p.rotation.x = (i === 0 ? 0.1 : 0.12) + Math.sin(t * 1.6 + i * 0.6) * 0.06 + (walkT !== null ? Math.sin(walkT * 3 + i) * 0.08 : 0); });
+  u.ears.forEach((e, i) => { e.rotation.y = (i ? 1 : -1) * (-0.9 + Math.sin(t * 2 + i) * 0.12); });
+  u.tail.rotation.z = Math.sin(t * 3) * 0.3; u.body.rotation.set(0, 0, 0); u.body.position.y = 3.3 + (sleep ? Math.sin(t * 2.4) * 0.04 : 0); }
+
+// trampoline
+const TR = 3.9, TH = 1.5; const tramp = new THREE.Group(); scene.add(tramp);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(TR, 0.28, 10, 40), mat(0x2f6fe0)); ring.rotation.x = Math.PI / 2; ring.position.y = TH; ring.castShadow = true; tramp.add(ring);
+const net = new THREE.Mesh(new THREE.SphereGeometry(TR, 32, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2a3148, side: THREE.DoubleSide })); net.position.y = TH; tramp.add(net);
+for (let i = 0; i < 6; i++){ const a = i * Math.PI / 3 + 0.3; const l = box(0.22, TH, 0.22, 0x9aa4b0); l.position.set(Math.cos(a) * TR, TH / 2, Math.sin(a) * TR); tramp.add(l); }
+// squat: body lowers while feet stay planted
+function squat(d){ const u = ele.userData; u.body.position.y = 3.3 - d; u.legs.forEach(l => l.scale.y = (2.1 - d) / 2.1); }
+const bones = new THREE.Group(); scene.add(bones);
+function bone(p, a, b, w = 0.3){ const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b); const g = new THREE.Group(); const L = A.distanceTo(B); const s = box(w, L, w, 0xfff8e6, { emissive: 0x444033 }); g.add(s); for (const sy of [-1, 1]){ const k = new THREE.Mesh(new THREE.SphereGeometry(w * 0.95, 12, 10), mat(0xffffff, { emissive: 0x444033 })); k.position.y = sy * L / 2; g.add(k); } g.position.copy(A.clone().add(B).multiplyScalar(0.5)); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); p.add(g); return g; }
+const pillar = new THREE.Group(); bone(pillar, [0, 0.4, 0], [0, 2.1, 0], 0.4); bone(pillar, [0, 2.3, 0], [0, 4.0, 0], 0.45); { const f = box(1.1, 0.35, 1.1, 0xfff8e6); f.position.y = 0.17; pillar.add(f); } bones.add(pillar);
+const zig = new THREE.Group(); bone(zig, [0.9, 0.2, 0], [-0.8, 0.5, 0], 0.26); bone(zig, [-0.8, 0.6, 0], [0.8, 2.2, 0], 0.3); bone(zig, [0.8, 2.3, 0], [-0.4, 4.0, 0], 0.34); bones.add(zig);
+// cars
+const cars = []; for (let i = 0; i < 5; i++){ const g = new THREE.Group(); const c = [0xe04a4a, 0x3a8ae0, 0xf0b830, 0x4ab06a, 0xa060d0][i]; const b = box(3.0, 0.65, 1.5, c); b.position.y = 0.6; const r = box(1.6, 0.55, 1.35, 0xbfe0f4); r.position.set(-0.1, 1.15, 0); const tp = box(1.6, 0.1, 1.4, c); tp.position.set(-0.1, 1.45, 0); g.add(b, r, tp); for (const x of [-0.95, 0.95]) for (const z of [-0.7, 0.7]){ const w = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.25, 14), mat(0x222222)); w.rotation.x = Math.PI / 2; w.position.set(x, 0.33, z); g.add(w); } scene.add(g); cars.push(g); }
+const spot = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.05, 24), new THREE.MeshBasicMaterial({ color: 0x30ff70, side: THREE.DoubleSide })); spot.rotation.x = -Math.PI / 2; scene.add(spot);
+const dust = Array.from({ length: 12 }, () => { const d = box(0.4, 0.4, 0.4, 0xe8dcb0); d.castShadow = false; scene.add(d); return d; });
+const sweat = Array.from({ length: 5 }, () => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), mat(0x6ac8ff, { emissive: 0x2a78c0 })); scene.add(d); return d; });
+const tags = [0, 1, 2, 3].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+function tag(i, txt, x, y, z, w = 2.6, h = 0.85, col = '#ffd84a', bg){ const l = tags[i]; l.visible = true; l.scale.set(w, h, 1); l.position.set(x, y, z); l.userData.set(txt, col, bg); }
+const hero = mkHero(); scene.add(hero); const friend = crowdPerson(2, 1); scene.add(friend);
+// basketball hoop
+const hoop = new THREE.Group(); { const p = box(0.25, 5.6, 0.25, 0x555b66); p.position.set(0, 2.8, -0.5); const b = box(2.0, 1.3, 0.12, 0xffffff); b.position.set(0, 5.6, -0.3); const sq = box(0.8, 0.55, 0.02, 0xe04a3a); sq.position.set(0, 5.45, -0.22); const r = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 8, 24), mat(0xff6a20)); r.rotation.x = Math.PI / 2; r.position.set(0, 5.1, 0.3); hoop.add(p, b, sq, r); } scene.add(hoop);
+const CH = ['A 한다', 'B 못한다']; const Q = ['코끼리는 점프를', '할 수 있을까?'];
+const headPos = () => { ele.updateMatrixWorld(true); return new THREE.Vector3().setFromMatrixPosition(ele.userData.head.matrixWorld); };
+function drops(t){ const h = headPos(); sweat.forEach((d, i) => { const ph = (t * 1.2 + i / 5) % 1, s = i % 2 ? 1 : -1; d.visible = true; d.position.set(h.x + s * (1.3 + ph * 1.1), h.y + 1.0 + Math.sin(ph * 3) * 0.7 - ph * 0.6, h.z + 0.6); }); }
+// elephant heaving on the trampoline: feet never leave the net
+function onTramp(t){ const b = Math.abs(Math.sin(t * 5.2)); const sag = 0.55 + b * 0.75; tramp.visible = true; tramp.position.set(X0, 0, 0); net.scale.y = sag / TR; ele.position.set(X0, TH - sag, 0); squat(b * 0.75); ele.userData.trunk.forEach((p, i) => p.rotation.x = -0.35 - b * 0.12); ele.userData.ears.forEach((e, i) => e.rotation.y = (i ? 1 : -1) * (-0.6 + b * 0.7)); drops(t); }
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.0, X0, 0); E.hemi.intensity = 1.45; scene.fog.far = 220; scene.fog.near = 60;
+  hero.visible = friend.visible = tramp.visible = bones.visible = hoop.visible = spot.visible = false; cars.forEach(c => c.visible = false); dust.forEach(c => c.visible = false); sweat.forEach(c => c.visible = false); tags.forEach(l => l.visible = false);
+  idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0); setFace(hero, 'neutral');
+  ele.visible = true; ele.position.set(X0, 0, 0); ele.rotation.set(0, 0, 0); ele.scale.setScalar(1); poseE(t, { wide: 0.6 }); squat(0);
+  if (name === 'A' || name === 'B' || name === 'C' || name === 'D'){
+    onTramp(t); H.question(Q);
+    if (name === 'A'){ const b = Math.abs(Math.sin(t * 5.2)); tag(0, '끄응…!', X0 + 1.2, 1.6 + b * 0.2, 4.8, 2.0, 0.78, '#ffffff', 'rgba(224,90,60,.95)');
+      camera.position.set(X0 + sm(3.4, 2.6, k), sm(4.6, 4.4, k), sm(12.2, 10.8, k)); camera.lookAt(X0 + 0.1, 4.7, 1.5); }
+    else { H.choices(CH, name === 'D' ? 1 : -1, name === 'B' ? u / 1.2 : 1);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      if (name === 'D') tag(0, '발이 안 떨어져!', X0 + 1.5, 0.3, 5.2, 4.0, 1.15, '#ffffff', 'rgba(224,60,60,.95)');
+      camera.position.set(X0 + sm(6.5, 5.2, k), 6.0, sm(17, 15.4, k)); camera.lookAt(X0 + 0.2, 5.0, 0); }
+  } else if (name === 'E'){
+    squat(Math.abs(Math.sin(t * 4)) * 0.4); tag(0, '이 튼튼한 다리로?', X0 + 0.75, 5.2, 4.2, 3.0, 0.85);
+    camera.position.set(X0 + sm(3.0, 2.2, k), 2.2, sm(11.5, 10, k)); camera.lookAt(X0, 2.8, 1);
+  } else if (name === 'F'){
+    ele.position.set(X0 - 1, 0, -11); bones.visible = true; pillar.position.set(X0 - 1.6, 0, 2); const b = Math.abs(Math.sin(t * 5)); zig.position.set(X0 + 1.6, b * 0.9, 2); zig.scale.y = 0.75 + b * 0.25;
+    pillar.rotation.z = Math.sin(t * 20) * 0.01;
+    tag(0, '코끼리 = 기둥', X0 - 1.35, -0.4, 3.8, 2.35, 0.8, '#ffffff', 'rgba(16,22,54,.9)'); tag(1, '점프왕 = 용수철', X0 + 1.4, -0.4, 3.8, 2.35, 0.8, '#ffd84a', 'rgba(16,22,54,.9)');
+    H.info('기둥 다리!', '버티기 O  튀어 오르기 X', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(X0 + sm(0.5, 0, k), 2.6, sm(14.5, 13.5, k)); camera.lookAt(X0, 2.6, 2);
+  } else if (name === 'G'){
+    const b = Math.abs(Math.sin(t * 4.5)); squat(b * 0.5); drops(t);
+    if (u < len * 0.48) tag(0, '발목 뻣뻣!', X0 + 1.5, 0.1, 4.6, 2.6, 0.9, '#ffffff', 'rgba(224,90,60,.95)'); else tag(1, '종아리 힘 약해…', X0 + 1.5, 0.1, 4.6, 3.0, 0.9, '#ffffff', 'rgba(60,120,224,.95)');
+    camera.position.set(X0 + sm(4.6, 3.8, k), 1.9, sm(12.5, 11.3, k)); camera.lookAt(X0 + 0.2, 2.7, 1);
+  } else if (name === 'H'){
+    ele.position.set(X0 - 2.2, 0, -3); ele.rotation.y = 0.3;
+    cars.forEach((c, i) => { const a = u - 0.7 - i * 0.35; if (a > 0){ c.visible = true; const y = i * 1.5 + (1 - ease(Math.min(1, a / 0.35))) * 5; c.position.set(X0 + 2.5, y, 0); c.rotation.y = 0.25 + (i % 2) * 0.12; } });
+    tag(0, '많게는 약 7톤', X0 - 2.2, 0.5, 2.6, 3.4, 1.1, '#ffffff', 'rgba(16,22,54,.9)'); tag(1, '자동차 4~5대', X0 + 2.5, -0.1, 2.6, 3.2, 1.05, '#ffd84a', 'rgba(16,22,54,.9)');
+    camera.position.set(X0 + sm(0.8, 0.2, k), 4.5, sm(18.5, 17, k)); camera.lookAt(X0 + 0.1, 4.2, 0);
+  } else if (name === 'I'){
+    ele.rotation.y = Math.PI / 2 - 0.3; const x = X0 - 5 + k * 10; ele.position.set(x, 0, 0); poseE(t, { walkT: t * 2.3, wide: 0.4 }); ele.userData.body.position.y = 3.3 + Math.sin(t * 18) * 0.05;
+    const w = Math.sin(t * 9.2); ele.updateMatrixWorld(true); // planted foot = the one closest to vertical / moving backward
+    const idx = Math.cos(t * 9.2) > 0 ? 1 : 0; const fp = ele.userData.legs[idx].localToWorld(new THREE.Vector3(0, -2.1, 0)); spot.visible = true; spot.position.set(fp.x, 0.06, fp.z);
+    dust.forEach((d, i) => { const ph = (t * 1.6 + i / 12) % 1; d.visible = true; d.scale.setScalar(1 - ph * 0.7); d.position.set(x - 3 - ph * 3.5, 0.2 + ph * 1.3, (i % 5) * 0.7 - 1.4); });
+    tag(0, '한 발은 꼭 땅!', x + 0.6, 0.0, 3.8, 4.0, 1.2, '#ffffff', 'rgba(40,170,80,.95)');
+    H.info('시속 약 24km', '그래도 공중에 뜨진 않아요', 1.0, 'rgba(16,22,54,.86)', '#ffd84a');
+    camera.position.set(x + 0.3, 3.2, 16.5); camera.lookAt(x, 3.4, 0);
+  } else {
+    ele.position.set(X0 - 3.4, 0, -6.5); ele.rotation.y = 0.35; squat(Math.abs(Math.sin(t * 5)) * 0.5);
+    hoop.visible = true; hoop.position.set(X0 - 0.2, 0, 0.6);
+    const j = Math.max(0, Math.sin(t * 6)); friend.visible = true; friend.position.set(X0 - 0.2, j * 0.16, 2.6); friend.userData.arms[0].rotation.x = friend.userData.arms[1].rotation.x = -2.9; setFace(friend, 'determined');
+    tag(0, '점프 2cm', X0 - 1.5, 0.4, 3.6, 1.8, 0.7, '#ffffff', 'rgba(224,90,60,.95)');
+    hero.visible = true; hero.position.set(X0 + 1.9, 0, 3.0); hero.rotation.y = -0.75; setFace(hero, 'happy'); hero.userData.arms[0].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t); life(friend, t);
+    H.question(['점프 못 하는 친구 태그!', '코끼리랑 동점이래~']);
+    camera.position.set(X0 + sm(0.8, 0.3, k), sm(3.4, 3.2, k), sm(14, 13, k)); camera.lookAt(X0 + 0.1, 3.5, 1.5);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
