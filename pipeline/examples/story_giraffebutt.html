@@ -1,0 +1,121 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, idle, hero as mkHero, crowdPerson, person, snowField, textCanvas, label, ease, lerp, setFace, life, tree } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+const X0 = 500;
+const tags = [0, 1, 2, 3].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+function tag(i, txt, x, y, z, w = 2.6, h = 0.85, col = '#ffd84a', bg){ const l = tags[i]; l.visible = true; l.scale.set(w, h, 1); l.position.set(x, y, z); l.userData.set(txt, col, bg); }
+const zz = [0, 1, 2].map(() => { const l = label(1, 0.6); scene.add(l); return l; });
+function zzz(p, t, s = 1){ zz.forEach((l, i) => { const ph = (t * 0.6 + i / 3) % 1; l.visible = true; l.scale.set(s * (0.7 + ph * 0.7), s * (0.3 + ph * 0.3), 1); l.position.set(p.x + (0.4 + ph * 0.9) * s, p.y + 0.5 + ph * 1.7 * s, p.z + 0.5); l.userData.set('Zzz', '#ffffff', 'rgba(80,90,200,.85)'); }); }
+const DK = 'rgba(16,22,54,.9)', RD = 'rgba(224,70,60,.95)', GN = 'rgba(40,170,80,.95)', BL = 'rgba(60,120,224,.95)';
+// ---------- savanna ----------
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0xc8b860)); ground.rotation.x = -Math.PI / 2; ground.position.set(X0, 0, 0); ground.receiveShadow = true; scene.add(ground);
+for (let i = 0; i < 9; i++){ const t = tree(1.3); t.userData.leaf.scale.set(1.8, 0.45, 1.8); t.userData.leaf.material = mat(0x6a9a3a); t.position.set(X0 - 40 + i * 11 + (i % 3) * 3, 0, -24 - (i % 3) * 9); scene.add(t); }
+// ---------- giraffe with a bendy neck chain ----------
+const Y = 0xf0b84a, BR = 0x9a5a22;
+function spotTex(){ const { g, t } = textCanvas(128, 128); g.fillStyle = '#f0b84a'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#9a5a22';
+  for (const [x, y, w, h] of [[8, 10, 40, 34], [62, 6, 50, 40], [20, 60, 46, 44], [80, 64, 40, 50]]){ g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill(); } t.needsUpdate = true; return t; }
+const SPOT = new THREE.MeshLambertMaterial({ map: spotTex() });
+const N = 10, SL = 0.55;
+function makeGiraffe(){
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.9, 3.8), SPOT); torso.castShadow = torso.receiveShadow = true; body.add(torso);
+  const legs = []; for (const [x, z] of [[-0.6, 1.4], [0.6, 1.4], [-0.6, -1.4], [0.6, -1.4]]){ const p = new THREE.Group(); p.position.set(x, -0.6, z); const l = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.8, 0.42), SPOT); l.position.y = -1.8; l.castShadow = true; const hoof = box(0.46, 0.3, 0.46, 0x3a2a1a); hoof.position.y = -3.65; p.add(l, hoof); body.add(p); legs.push(p); }
+  const fold = []; for (const [x, z] of [[-1.05, 1.1], [1.05, 1.1], [-1.1, -1.0], [1.1, -1.0]]){ const l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 2.0), SPOT); l.position.set(x, -0.7, z); l.castShadow = true; const hf = box(0.52, 0.45, 0.3, 0x3a2a1a); hf.position.set(x, -0.7, z + 1.1); body.add(l, hf); fold.push(l, hf); }
+  const tail = box(0.15, 1.3, 0.15, Y); tail.position.set(0, -0.2, -2.0); tail.rotation.x = 0.3; body.add(tail);
+  const neck = new THREE.Group(); neck.position.set(0, 0.5, 1.45); body.add(neck);
+  const joints = []; let par = neck;
+  for (let i = 0; i < N; i++){ const j = new THREE.Group(); j.position.y = i ? SL : 0; const w = 0.9 - i * 0.03; const s = new THREE.Mesh(new THREE.BoxGeometry(w, SL + 0.14, w), SPOT); s.position.y = SL / 2; s.castShadow = true; const m = box(0.14, SL + 0.1, 0.2, BR); m.position.set(0, SL / 2, -w / 2 - 0.05); j.add(s, m); par.add(j); joints.push(j); par = j; }
+  const head = new THREE.Group(); head.position.set(0, SL + 0.15, 0.1); par.add(head);
+  const hb = box(0.85, 0.85, 1.4, Y); hb.position.z = 0.35; const snout = box(0.72, 0.6, 0.6, 0xf0d090); snout.position.set(0, -0.1, 1.25); head.add(hb, snout);
+  const eo = [], ec = [];
+  for (const s of [-1, 1]){ const o = box(0.13, 0.5, 0.13, BR); o.position.set(s * 0.25, 0.65, -0.05); const k = box(0.22, 0.22, 0.22, 0x5a3010); k.position.set(s * 0.25, 0.95, -0.05); head.add(o, k);
+    const ear = box(0.5, 0.16, 0.24, Y); ear.position.set(s * 0.65, 0.3, -0.1); head.add(ear);
+    const w = box(0.06, 0.34, 0.34, 0xffffff), b = box(0.08, 0.2, 0.2, 0x111111); w.position.set(s * 0.43, 0.12, 0.55); b.position.set(s * 0.44, 0.12, 0.6); head.add(w, b); eo.push(w, b);
+    const c = box(0.06, 0.08, 0.4, 0x2a1a10); c.position.set(s * 0.44, 0.08, 0.55); head.add(c); ec.push(c);
+    const nz = box(0.08, 0.1, 0.05, 0x5a3a20); nz.position.set(s * 0.18, 0.02, 1.56); head.add(nz); }
+  g.userData = { body, neck, joints, head, legs, fold, tail, eo, ec }; scene.add(g); return g;
+}
+const gir = makeGiraffe(), g2 = makeGiraffe(), g3 = makeGiraffe();
+// bend>0 forward, <0 backward over the body; side = sideways lean
+function pose(G, t, { lie = 1, base = 0.35, bend = 0, side = 0, yaw = 0, sleep = 0, hx = 0.9, hy = 0, wob = 0 } = {}){ const u = G.userData;
+  u.body.position.y = (lie ? 0.98 : 4.2) + Math.sin(t * 2.2) * 0.03; u.legs.forEach(l => l.visible = !lie); u.fold.forEach(l => l.visible = !!lie);
+  u.neck.rotation.set(base, yaw, 0); u.joints.forEach((j, i) => j.rotation.set(i ? bend / (N - 1) + Math.sin(t * 5 - i * 0.6) * wob : 0, 0, i ? side / (N - 1) + Math.sin(t * 3.4 - i * 0.5) * wob * 1.3 : 0));
+  u.head.rotation.set(hx, hy, 0); u.eo.forEach(m => m.visible = !sleep); u.ec.forEach(m => m.visible = !!sleep); u.tail.rotation.z = Math.sin(t * 3) * 0.25; }
+const BUTT = { lie: 1, base: 0.1, bend: -3.05, side: 0, yaw: -0.2, sleep: 1, hx: 1.1 };
+const headPos = (G) => { G.updateMatrixWorld(true); return new THREE.Vector3(0, 0, 0.3).applyMatrix4(G.userData.head.matrixWorld); };
+// lion
+const lion = new THREE.Group(); { const b = box(1.3, 1.2, 2.4, 0xd8a050); b.position.y = 1.4; const m = box(1.9, 1.9, 0.8, 0x8a4a1a); m.position.set(0, 2.0, 1.3); const h = box(1.2, 1.1, 0.9, 0xe0ac5c); h.position.set(0, 2.0, 1.8); const s = box(0.6, 0.45, 0.4, 0xf6e0b8); s.position.set(0, 1.75, 2.35); const n = box(0.3, 0.16, 0.1, 0x3a2010); n.position.set(0, 1.92, 2.56); lion.add(b, m, h, s, n);
+  for (const x of [-0.3, 0.3]){ const e = box(0.22, 0.2, 0.05, 0xffffff), p = box(0.11, 0.16, 0.06, 0x111111); e.position.set(x, 2.2, 2.27); p.position.set(x, 2.2, 2.29); const br = box(0.32, 0.08, 0.06, 0x3a2010); br.position.set(x, 2.38, 2.28); br.rotation.z = x > 0 ? 0.4 : -0.4; lion.add(e, p, br); }
+  for (const [x, z] of [[-0.4, 0.8], [0.4, 0.8], [-0.4, -0.8], [0.4, -0.8]]){ const l = box(0.4, 0.9, 0.4, 0xd8a050); l.position.set(x, 0.45, z); lion.add(l); } } scene.add(lion);
+// option props: tree stump pillow, friend giraffe
+const clock = new THREE.Group(); { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.25, 32), mat(0xffffff)); c.rotation.x = Math.PI / 2; const r = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.16, 10, 36), mat(0xe04a3a)); clock.add(c, r);
+  for (let i = 0; i < 12; i++){ const k = box(0.08, 0.2, 0.05, 0x333333); const a = i * Math.PI / 6; k.position.set(Math.sin(a) * 1.05, Math.cos(a) * 1.05, 0.14); k.rotation.z = -a; clock.add(k); }
+  const wedge = new THREE.Mesh(new THREE.CircleGeometry(1.0, 24, Math.PI / 2 - Math.PI / 6, Math.PI / 6), new THREE.MeshBasicMaterial({ color: 0xff5a4a })); wedge.position.z = 0.15; clock.add(wedge);
+  const hand = new THREE.Group(); const hb = box(0.09, 1.0, 0.06, 0x111111); hb.position.y = 0.5; hand.add(hb); hand.position.z = 0.22; clock.add(hand); clock.userData.hand = hand; } scene.add(clock);
+const bed = new THREE.Group(); { const b = box(3.2, 0.7, 5.0, 0x8a5a34); b.position.y = 0.35; const m = box(3.0, 0.45, 4.8, 0xf4f4ff); m.position.y = 0.9; const p = box(1.8, 0.35, 0.9, 0xffffff); p.position.set(0, 1.25, -1.8); bed.add(b, m, p); } scene.add(bed);
+const hero = mkHero(); scene.add(hero); const friend = crowdPerson(2, 1); scene.add(friend);
+const CH = ['A 나무', 'B 친구', 'C 엉덩이'], Q = ['기린은 뭘', '베고 잘까?'];
+
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.0, X0, 0); E.hemi.intensity = 1.4; scene.fog.far = 220; scene.fog.near = 60;
+  [g2, g3, lion, clock, bed, hero, friend, ...tags, ...zz].forEach(o => o.visible = false);
+  idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0); hero.position.y = friend.position.y = 0; setFace(hero, 'neutral');
+  gir.visible = true; gir.position.set(X0, 0, 0); gir.rotation.set(0, Math.PI / 2 - 0.35, 0);
+  if (name === 'A' || name === 'B' || name === 'C'){
+    H.question(Q); // sleepy noodle neck, nowhere to put the head
+    gir.rotation.y = 0.55; const sw = Math.sin(t * 3.2 + 0.6); pose(gir, t, { base: 0.1, bend: 0.75 + sw * 0.55, side: Math.sin(t * 2.6 + 0.8) * 0.7, sleep: 1, hx: 0.5, hy: 0, wob: 0.05 });
+    const hp = headPos(gir);
+    if (name === 'A'){ tag(0, '어디 눕지…?', X0 - 0.9, 3.0, 2.6, 2.3, 0.75, '#ffffff', BL); zzz(new THREE.Vector3(hp.x + 0.5, hp.y - 1.6, hp.z), t, 0.7);
+      camera.position.set(X0 + sm(0.9, 0.6, k), sm(4.8, 4.7, k), sm(13.0, 12.0, k)); camera.lookAt(X0 + 0.5, 4.7, 0.8); }
+    else { H.choices(CH, -1, name === 'B' ? u / 1.5 : 1);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } }
+      camera.position.set(X0 + 0.9, 5.2, sm(17.0, 16.0, k)); camera.lookAt(X0 + 0.5, 5.6, 0.8); }
+  } else if (name === 'D'){
+    const d = ease(Math.min(1, u / 0.8)); pose(gir, t, { ...BUTT, base: lerp(0.15, BUTT.base, d), bend: lerp(0.4, BUTT.bend, d), hx: lerp(0.5, BUTT.hx, d) });
+    H.question(Q); H.choices(CH, 2); if (d > 0.9) zzz(new THREE.Vector3(X0 + 0.4, 3.6, 1), t, 0.9);
+    camera.position.set(X0 + 0.2, 3.8, sm(13.2, 12.0, k)); camera.lookAt(X0, 3.6, 0);
+  } else if (name === 'E'){
+    pose(gir, t, BUTT); hero.visible = true; hero.position.set(X0 + 2.3, 0, 2.2); hero.rotation.y = -0.4; setFace(hero, 'shock'); hero.userData.arms[0].rotation.x = hero.userData.arms[1].rotation.x = -2.6; life(hero, t);
+    H.question(['예? 뒤로 접는다고?!']);
+    camera.position.set(X0 + sm(0.9, 0.7, k), 3.4, sm(13.6, 12.6, k)); camera.lookAt(X0 + 0.6, 3.2, 0.5);
+  } else if (name === 'F'){
+    const half = u < len * 0.5;
+    if (half){ const f = ease(Math.min(1, u / 1.2)); pose(gir, t, { base: lerp(0.1, 0.9, f), bend: lerp(0.1, 1.3, f), sleep: 1, hx: 0.6, wob: 0.03 }); tag(0, '힘이 쭉~', X0 + 2.0, 4.3, 2.2, 2.4, 0.85, '#ffffff', RD); H.question(['푹 잠들면', '온몸에 힘이 쭉!']); camera.position.set(X0 + 1.4, 3.6, sm(13, 12.2, k * 2)); camera.lookAt(X0 + 1.0, 3.3, 0); }
+    else { pose(gir, t, BUTT); tag(0, '엉덩이 베개', X0 - 0.7, 0.45, 3.0, 2.6, 0.85, '#ffffff', GN); zzz(new THREE.Vector3(X0 - 0.2, 3.5, 1), t, 0.8); H.question(['그래서 엉덩이로', '머리를 받쳐요']); const q = k * 2 - 1; camera.position.set(X0 - sm(1.6, 1.2, q), 3.0, sm(10.5, 9.6, q)); camera.lookAt(X0 - 0.2, 2.9, 0); }
+  } else if (name === 'G'){
+    pose(gir, t, BUTT); clock.visible = true; clock.position.set(X0 + 1.5, 5.5, 1.0); clock.scale.setScalar(0.95 + Math.abs(Math.sin(t * 4)) * 0.06); clock.userData.hand.rotation.z = -Math.PI / 6 * ease(k);
+    H.info('보통 5분 이하', '아주 잠깐만 푹!', 1.08, DK, '#ffd84a');
+    camera.position.set(X0 + 0.4, 3.9, sm(13.6, 12.6, k)); camera.lookAt(X0 + 0.1, 3.7, 0);
+  } else if (name === 'H'){
+    gir.position.set(X0 - 0.6, 0, 1.0); pose(gir, t, BUTT);
+    g2.visible = true; g2.position.set(X0 - 3.0, 0, -6.5); g2.rotation.y = 0.5; pose(g2, t, { lie: 0, base: 0.3, bend: 0.1, hx: 0.1, hy: Math.sin(t * 3) * 0.7 });
+    g3.visible = true; g3.position.set(X0 + 2.2, 0, -7.5); g3.rotation.y = -0.2; pose(g3, t + 1, { lie: 0, base: 0.3, bend: 0.1, hx: 0.1, hy: Math.sin(t * 3 + 2) * 0.7 });
+    lion.visible = true; lion.scale.setScalar(0.85); lion.position.set(X0 + sm(4.6, 3.0, k), Math.abs(Math.sin(t * 5)) * 0.08, 4.2); lion.rotation.y = -0.75;
+    tag(0, '망보는 중!', X0 - 0.2, 5.3, -5, 3.8, 1.2, '#ffffff', GN); tag(1, '쿨쿨', X0 - 2.6, 3.9, 3, 1.7, 0.7, '#ffffff', 'rgba(80,90,200,.9)');
+    camera.position.set(X0 + sm(1.0, 0.6, k), 5.2, sm(19, 18, k)); camera.lookAt(X0 + 0.5, 6.0, 0);
+  } else if (name === 'I'){
+    gir.position.set(X0 + 1.7, 0, 1.5); gir.rotation.y = 0.35; pose(gir, t, { base: 0.2, bend: 0.1 + Math.sin(t * 1.5) * 0.1, hx: 0.2 });
+    g2.visible = true; g2.position.set(X0 - 2.6, 0, -3.5); g2.rotation.y = 0.7; pose(g2, t, { lie: 0, base: 0.35, bend: 0.15, hx: 0.2 });
+    tag(0, '서서 쉬기', X0 - 2.3, 0.5, 2.6, 2.9, 1.0, '#ffffff', BL); tag(1, '앉아서 쉬기', X0 + 2.4, 0.2, 5.0, 2.9, 0.95, '#ffffff', RD);
+    camera.position.set(X0 + sm(1.0, 0.6, k), 6.0, sm(19.5, 18.4, k)); camera.lookAt(X0 + 0.1, 6.1, 0);
+  } else {
+    gir.position.set(X0 + 1.6, 0, -6.5); pose(gir, t, BUTT);
+    bed.visible = true; bed.position.set(X0 - 1.3, 0, 1.6); bed.rotation.y = Math.PI / 2; bed.scale.setScalar(0.8);
+    // friend sleeping upside down: bottom in the air, face in the mattress
+    friend.visible = true; friend.position.set(X0 - 1.0, 4.0, 1.5); friend.rotation.set(0, 0.25, Math.PI + 0.12 + Math.sin(t * 2.2) * 0.05); setFace(friend, 'blush');
+    friend.userData.legs[0].rotation.set(-1.9 + Math.sin(t * 2.2) * 0.08, 0, 0); friend.userData.legs[1].rotation.set(-0.5 + Math.sin(t * 2.2 + 1) * 0.08, 0, 0.5); friend.userData.arms[0].rotation.z = -1.3; friend.userData.arms[1].rotation.z = 1.5;
+    zzz(new THREE.Vector3(X0 - 2.3, 2.2, 2.5), t, 0.7);
+    hero.visible = true; hero.position.set(X0 + 2.4, 0, 3.2); hero.rotation.y = -0.8; setFace(hero, 'happy'); hero.userData.arms[0].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    H.question(['이상하게 자는 친구 태그!', '엉덩이 베는 기린 찾았대~']);
+    camera.position.set(X0 + sm(0.8, 0.4, k), 3.8, sm(13.8, 12.8, k)); camera.lookAt(X0 + 0.2, 4.2, 0.5);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
