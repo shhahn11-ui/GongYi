@@ -1,0 +1,120 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, idle, armsUp, hero as mkHero, crowdPerson, person, snowField, textCanvas, label, ease, lerp, setFace, life, tree } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+const X0 = 500;
+const tags = [0, 1, 2, 3].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+function tag(i, txt, x, y, z, w = 2.6, h = 0.85, col = '#ffd84a', bg){ const l = tags[i]; l.visible = true; l.scale.set(w, h, 1); l.position.set(x, y, z); l.userData.set(txt, col, bg); }
+const zz = [0, 1, 2].map(() => { const l = label(1, 0.6); scene.add(l); return l; });
+function zzz(p, t, s = 1){ zz.forEach((l, i) => { const ph = (t * 0.6 + i / 3) % 1; l.visible = true; l.scale.set(s * (0.7 + ph * 0.7), s * (0.3 + ph * 0.3), 1); l.position.set(p.x + (0.4 + ph * 0.9) * s, p.y + 0.5 + ph * 1.7 * s, p.z + 0.5); l.userData.set('Zzz', '#ffffff', 'rgba(80,90,200,.85)'); }); }
+const DK = 'rgba(16,22,54,.9)', RD = 'rgba(224,70,60,.95)', GN = 'rgba(40,170,80,.95)', BL = 'rgba(60,120,224,.95)';
+// ---------- antarctic shore ----------
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0xe8f0f8)); ground.rotation.x = -Math.PI / 2; ground.position.set(X0, 0, 0); ground.receiveShadow = true; scene.add(ground);
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 120), mat(0x3a78b8)); sea.rotation.x = -Math.PI / 2; sea.position.set(X0, 0.02, -70); scene.add(sea);
+const rng = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+const GREYS = [0x8a8a90, 0x6e6e76, 0xa0a0a6, 0x7a746e];
+function rock(r){ const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), mat(GREYS[Math.floor(rng() * 4)])); m.castShadow = m.receiveShadow = true; return m; }
+for (let i = 0; i < 160; i++){ const r = rock(0.12 + rng() * 0.18); r.position.set(X0 - 25 + rng() * 50, 0.08, -30 + rng() * 34); scene.add(r); }
+for (let i = 0; i < 6; i++){ const ice = new THREE.Mesh(new THREE.ConeGeometry(4 + rng() * 3, 6 + rng() * 5, 6), mat(0xf4f8ff)); ice.position.set(X0 - 40 + i * 16, 3, -45 - rng() * 10); scene.add(ice); }
+// nest: mound of pebbles + egg
+function makeNest(n = 70, egg = true){ const g = new THREE.Group(); for (let i = 0; i < n; i++){ const a = rng() * Math.PI * 2, rr = Math.sqrt(rng()) * 1.2; const r = rock(0.12 + rng() * 0.07); r.position.set(Math.cos(a) * rr, 0.1 + (1.2 - rr) * 0.25, Math.sin(a) * rr); g.add(r); }
+  const e = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), mat(0xf6f0e0)); e.scale.y = 1.3; e.position.y = 0.62; e.castShadow = true; e.visible = egg; g.add(e); g.userData.egg = e; scene.add(g); return g; }
+const nest = makeNest(90), nest2 = makeNest(40, false);
+const melt = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshLambertMaterial({ color: 0x5aa0e0, transparent: true, opacity: 0.85 })); melt.rotation.x = -Math.PI / 2; scene.add(melt);
+// ---------- penguin ----------
+function makePeng(){
+  const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
+  const body = box(1.1, 1.5, 0.9, 0x1a1c24); body.position.y = 1.0; const belly = box(0.86, 1.25, 0.1, 0xffffff); belly.position.set(0, 0.95, 0.46); b.add(body, belly);
+  const head = new THREE.Group(); head.position.y = 2.0; b.add(head);
+  const hb = box(0.85, 0.75, 0.8, 0x1a1c24); head.add(hb);
+  const eyes = []; for (const s of [-1, 1]){ const r = box(0.24, 0.24, 0.05, 0xffffff); r.position.set(s * 0.2, 0.08, 0.41); const p = box(0.11, 0.11, 0.06, 0x111111); p.position.set(s * 0.2, 0.08, 0.43); head.add(r, p); eyes.push(p); }
+  const beak = box(0.22, 0.16, 0.36, 0x2a2020); beak.position.set(0, -0.12, 0.55); const bb = box(0.23, 0.08, 0.2, 0xc0503a); bb.position.set(0, -0.2, 0.45); head.add(beak, bb);
+  const fl = []; for (const s of [-1, 1]){ const p = new THREE.Group(); p.position.set(s * 0.58, 1.55, 0); const f = box(0.12, 0.95, 0.4, 0x1a1c24); f.position.y = -0.45; p.add(f); b.add(p); fl.push(p); }
+  for (const s of [-1, 1]){ const ft = box(0.32, 0.1, 0.42, 0xf0a0a0); ft.position.set(s * 0.25, 0.05, 0.15); b.add(ft); }
+  const held = new THREE.Group(); held.position.set(0, -0.2, 0.85); head.add(held);
+  g.userData = { b, head, fl, held, eyes }; scene.add(g); return g; }
+function waddle(P, t, sp = 1){ const u = P.userData; u.b.rotation.z = Math.sin(t * 8 * sp) * 0.14; u.b.position.y = Math.abs(Math.sin(t * 8 * sp)) * 0.08; u.fl[0].rotation.z = -0.3 - Math.abs(Math.sin(t * 8 * sp)) * 0.3; u.fl[1].rotation.z = 0.3 + Math.abs(Math.sin(t * 8 * sp)) * 0.3; }
+function still(P, t){ const u = P.userData; u.b.rotation.set(0, 0, 0); u.b.position.y = Math.sin(t * 2) * 0.02; u.fl[0].rotation.z = -0.15; u.fl[1].rotation.z = 0.15; u.head.rotation.set(0, 0, 0); }
+const P1 = makePeng(), P2 = makePeng(), P3 = makePeng(), P4 = makePeng();
+const crowd = []; for (let i = 0; i < 8; i++){ const p = makePeng(); p.scale.setScalar(0.8); crowd.push(p); }
+// held items
+const gift = new THREE.Group(); { const c = box(0.6, 0.5, 0.5, 0xe04a5a); const r1 = box(0.62, 0.52, 0.1, 0xffd84a); const r2 = box(0.1, 0.52, 0.52, 0xffd84a); const bw = box(0.4, 0.14, 0.14, 0xffd84a); bw.position.y = 0.3; gift.add(c, r1, r2, bw); gift.position.set(0, -0.15, 0.1); }
+const peb = rock(0.22); peb.position.set(0, -0.05, 0.1); peb.material = mat(0x9a9aa4);
+P1.userData.held.add(gift, peb);
+const peb3 = rock(0.2); peb3.position.set(0, -0.05, 0.1); P3.userData.held.add(peb3);
+const heart = label(1, 1); scene.add(heart);
+// people for the ending
+const hero = mkHero(); scene.add(hero); const friend = crowdPerson(1, 1); scene.add(friend);
+const snack = new THREE.Group(); { const s = box(1.0, 1.3, 0.35, 0xf0c030); const l = box(0.8, 0.4, 0.37, 0xe04a3a); l.position.y = 0.1; snack.add(s, l); } scene.add(snack);
+const crumbs = []; for (let i = 0; i < 6; i++){ const c = box(0.12, 0.12, 0.12, 0xd8a040); scene.add(c); crumbs.push(c); }
+const CH = ['A 물고기', 'B 꽃', 'C 돌멩이'], Q = ['펭귄은 짝에게', '뭘 가져다줄까?'];
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(0.95); E.placeSun(1.0, X0, 0); E.hemi.intensity = 1.2; E.sunL.intensity = 1.7; scene.fog.far = 200; scene.fog.near = 50;
+  [P1, P2, P3, P4, ...crowd, nest, nest2, melt, heart, hero, friend, snack, ...crumbs, ...tags, ...zz].forEach(o => o.visible = false);
+  idle(hero); idle(friend); hero.rotation.set(0, 0, 0); friend.rotation.set(0, 0, 0); setFace(hero, 'neutral'); setFace(friend, 'neutral');
+  gift.visible = false; peb.visible = false; nest.userData.egg.visible = true; nest.position.y = 0;
+  [P1, P2, P3, P4].forEach(p => { p.scale.setScalar(1); p.rotation.set(0, 0, 0); p.position.y = 0; still(p, t); });
+  if (name === 'A' || name === 'B' || name === 'C'){
+    H.question(Q); P1.visible = P2.visible = true; gift.visible = true;
+    const walkT = name === 'A' ? u : 3; const x = X0 - 1.9 + Math.min(0.9, walkT * 0.4);
+    P1.position.set(x, 0, 0.3); P1.rotation.y = 1.25; if (name === 'A') waddle(P1, t); else { P1.userData.head.rotation.x = Math.sin(t * 3) * 0.08; }
+    gift.rotation.y = Math.sin(t * 5) * 0.2;
+    P2.position.set(X0 + 1.4, 0, 0.1); P2.rotation.y = -1.1; P2.userData.head.rotation.z = Math.sin(t * 2) * 0.15;
+    if (name === 'A') tag(0, '선물?!', x + 0.3, 2.95, 0.8, 1.5, 0.6, '#ffffff', RD);
+    if (name !== 'A'){ H.choices(CH, -1, name === 'B' ? u / 1.5 : 1);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } } }
+    camera.position.set(X0 - 0.3 + sm(0.3, 0, k), sm(2.4, 2.3, k), sm(9.8, 9.0, k)); camera.lookAt(X0 - 0.3, 2.0, 0);
+  } else if (name === 'D' || name === 'E'){
+    P1.visible = P2.visible = true; peb.visible = true; peb.rotation.y = t; peb.scale.setScalar(1.6);
+    P1.position.set(X0 - 1.2, 0, 0.3); P1.rotation.y = 1.25; P2.position.set(X0 + 1.4, 0, 0.1); P2.rotation.y = -1.1;
+    if (name === 'D'){ H.question(Q); H.choices(CH, 2); P1.userData.head.rotation.x = Math.sin(t * 6) * 0.1;
+      heart.visible = true; heart.scale.setScalar(0.8 + Math.abs(Math.sin(t * 5)) * 0.15); heart.position.set(X0 + 1.4, 2.95, 0.3); heart.userData.set('♥', '#ff5a7a', 'rgba(255,255,255,.9)');
+      tag(0, '돌멩이!', X0 - 0.4, 0.45, 2.0, 1.7, 0.6, '#ffffff', GN);
+      camera.position.set(X0, 2.3, sm(9.6, 8.8, k)); camera.lookAt(X0, 2.0, 0); }
+    else { H.question(['예? 돌멩이를요?!']); P2.userData.head.rotation.z = 0.35; P2.userData.eyes.forEach(e => e.scale.setScalar(1.4));
+      tag(0, '?', X0 + 1.2, 2.85, 0.6, 0.6, 0.6, '#ffffff', BL);
+      camera.position.set(X0 + sm(0.4, 0.2, k), 2.3, sm(7.6, 7.0, k)); camera.lookAt(X0, 2.0, 0); }
+  } else if (name === 'F'){
+    P2.userData.eyes.forEach(e => e.scale.setScalar(1));
+    crowd.forEach((p, i) => { p.visible = true; p.position.set(X0 - 6 + (i % 4) * 4 + (i > 3 ? 2 : 0), 0, -2 - (i > 3 ? 5 : 0)); p.rotation.y = i * 0.9; if (i % 2) waddle(p, t + i); else { still(p, t); p.userData.head.rotation.x = 0.6; } });
+    nest2.visible = true; nest2.position.set(X0 - 2, 0, -2.5);
+    tag(0, '나무 X  풀 X', X0, 3.6, 0, 3.4, 0.9, '#ffffff', RD); tag(1, '돌만 잔뜩!', X0 + 1.5, 1.2, 1.5, 2.6, 0.8, '#ffffff', BL);
+    H.question(['남극 바닷가', '돌로 둥지를 지어요']);
+    camera.position.set(X0 + sm(1.0, 0.4, k), 4.6, sm(13, 12, k)); camera.lookAt(X0, 2.0, -2);
+  } else if (name === 'G'){
+    nest.visible = true; nest.position.set(X0, 0, 0); melt.visible = true; melt.position.set(X0, 0.03 + Math.min(0.12, u * 0.06), 0);
+    P2.visible = true; P2.position.set(X0 + 1.9, 0, -0.6); P2.rotation.y = -0.8;
+    tag(0, '눈 녹은 물', X0 - 0.6, 0.35, 2.4, 2.1, 0.6, '#ffffff', BL); tag(1, '알은 뽀송!', X0, 1.45, 0.3, 2.0, 0.65, '#ffffff', GN);
+    H.question(['돌 둥지가', '알을 띄워 줘요']);
+    camera.position.set(X0 + sm(0.3, 0, k), 2.8, sm(7.8, 7.2, k)); camera.lookAt(X0, 1.1, 0);
+  } else if (name === 'H'){
+    nest.visible = true; nest.position.set(X0, 0, 0); P2.visible = true; P2.position.set(X0, 0.45, 0); P2.rotation.y = 0; P2.userData.head.rotation.y = Math.sin(t * 2) * 0.3;
+    H.info('돌 수백 개!', '잘 지은 둥지', 1.06, DK, '#ffd84a');
+    tag(0, '+' + Math.floor(100 + ease(k) * 200), X0 + 1.1, 1.0, 1.4, 1.2, 0.55, '#ffffff', RD);
+    camera.position.set(X0 + sm(0.6, 0.3, k), 2.6, sm(7.8, 7.2, k)); camera.lookAt(X0, 1.6, 0);
+  } else if (name === 'I'){
+    nest.visible = true; nest.position.set(X0 - 1.8, 0, -0.4); nest.userData.egg.visible = false;
+    P4.visible = true; P4.position.set(X0 - 1.8, 0.45, -0.4); P4.rotation.y = -2.4; P4.userData.head.rotation.x = 0.4; zzz(new THREE.Vector3(X0 - 2.0, 2.4, -0.4), t, 0.6);
+    P3.visible = true; const x = X0 - 0.6 + u * 0.55; P3.position.set(x, 0, 0.6); P3.rotation.y = 1.4; waddle(P3, t, 1.4); P3.userData.head.rotation.y = -0.6 + Math.sin(t * 4) * 0.3;
+    tag(0, '몰래~', x, 2.9, 0.8, 1.4, 0.55, '#ffffff', RD); tag(1, '이웃 둥지', X0 - 1.6, 0.35, 1.6, 1.8, 0.55, '#ffffff', BL);
+    H.question(['모자라면', '이웃 돌을 슬쩍!']);
+    camera.position.set(X0 - 0.4 + sm(0, 0.4, k), 2.4, sm(10.2, 9.4, k)); camera.lookAt(X0 - 0.4 + sm(0, 0.4, k), 1.8, 0);
+  } else {
+    hero.visible = true; hero.position.set(X0 + 1.9, 0, 0.8); hero.rotation.y = -0.7; setFace(hero, 'happy'); hero.userData.arms[0].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    friend.visible = true; friend.position.set(X0 - 0.9, 0, 0.6); friend.rotation.y = 0.35; setFace(friend, 'blush'); friend.userData.arms[1].rotation.x = -1.6 - Math.abs(Math.sin(t * 7)) * 0.4; friend.userData.head.rotation.y = 0.3; life(friend, t);
+    snack.visible = true; snack.position.set(X0 - 0.1, 1.4, 1.2); snack.rotation.set(0, 0.35, -0.2);
+    crumbs.forEach((c, i) => { c.visible = true; const ph = (t * 1.3 + i / 6) % 1; c.position.set(X0 - 0.6 + (i - 3) * 0.12, 2.2 - ph * 2.1, 1.1); });
+    P3.visible = true; P3.position.set(X0 - 2.1, 0, 1.8); P3.rotation.y = 0.6; P3.scale.setScalar(0.85); waddle(P3, t, 1.2);
+    tag(0, '냠냠', X0 - 0.4, 3.7, 1.2, 1.4, 0.6, '#ffffff', RD); tag(1, '똑같다!', X0 - 2.0, 2.7, 2.0, 1.6, 0.6, '#ffffff', BL);
+    H.question(['과자 몰래 먹는 친구 태그!', '펭귄이랑 똑같대~']);
+    camera.position.set(X0 - 0.3 + sm(0.3, 0, k), 2.7, sm(11.8, 11.0, k)); camera.lookAt(X0 - 0.3, 2.3, 0.8);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>

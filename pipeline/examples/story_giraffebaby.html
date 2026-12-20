@@ -1,0 +1,132 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { THREE, setup, mat, box, idle, armsUp, hero as mkHero, crowdPerson, person, snowField, textCanvas, label, ease, lerp, setFace, life, tree } from '/lib.js';
+import { makeHud } from '/quiz.js';
+const E = setup(), { scene, camera } = E;
+const H = makeHud(camera, scene);
+const sm = (a, b, u) => lerp(a, b, ease(Math.min(1, Math.max(0, u))));
+const X0 = 500;
+const tags = [0, 1, 2, 3].map(() => { const l = label(1.6, 0.6); scene.add(l); return l; });
+function tag(i, txt, x, y, z, w = 2.6, h = 0.85, col = '#ffd84a', bg){ const l = tags[i]; l.visible = true; l.scale.set(w, h, 1); l.position.set(x, y, z); l.userData.set(txt, col, bg); }
+const zz = [0, 1, 2].map(() => { const l = label(1, 0.6); scene.add(l); return l; });
+function zzz(p, t, s = 1){ zz.forEach((l, i) => { const ph = (t * 0.6 + i / 3) % 1; l.visible = true; l.scale.set(s * (0.7 + ph * 0.7), s * (0.3 + ph * 0.3), 1); l.position.set(p.x + (0.4 + ph * 0.9) * s, p.y + 0.5 + ph * 1.7 * s, p.z + 0.5); l.userData.set('Zzz', '#ffffff', 'rgba(80,90,200,.85)'); }); }
+const DK = 'rgba(16,22,54,.9)', RD = 'rgba(224,70,60,.95)', GN = 'rgba(40,170,80,.95)', BL = 'rgba(60,120,224,.95)';
+// ---------- savanna ----------
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0xc8b860)); ground.rotation.x = -Math.PI / 2; ground.position.set(X0, 0, 0); ground.receiveShadow = true; scene.add(ground);
+for (let i = 0; i < 9; i++){ const t = tree(1.3); t.userData.leaf.scale.set(1.8, 0.45, 1.8); t.userData.leaf.material = mat(0x6a9a3a); t.position.set(X0 - 40 + i * 11 + (i % 3) * 3, 0, -24 - (i % 3) * 9); scene.add(t); }
+// ---------- giraffe with a bendy neck chain ----------
+const Y = 0xf0b84a, BR = 0x9a5a22;
+function spotTex(){ const { g, t } = textCanvas(128, 128); g.fillStyle = '#f0b84a'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#9a5a22';
+  for (const [x, y, w, h] of [[8, 10, 40, 34], [62, 6, 50, 40], [20, 60, 46, 44], [80, 64, 40, 50]]){ g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill(); } t.needsUpdate = true; return t; }
+const SPOT = new THREE.MeshLambertMaterial({ map: spotTex() });
+const N = 10, SL = 0.55;
+function makeGiraffe(){
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.9, 3.8), SPOT); torso.castShadow = torso.receiveShadow = true; body.add(torso);
+  const legs = []; for (const [x, z] of [[-0.6, 1.4], [0.6, 1.4], [-0.6, -1.4], [0.6, -1.4]]){ const p = new THREE.Group(); p.position.set(x, -0.6, z); const l = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.8, 0.42), SPOT); l.position.y = -1.8; l.castShadow = true; const hoof = box(0.46, 0.3, 0.46, 0x3a2a1a); hoof.position.y = -3.65; p.add(l, hoof); body.add(p); legs.push(p); }
+  const fold = []; for (const [x, z] of [[-1.05, 1.1], [1.05, 1.1], [-1.1, -1.0], [1.1, -1.0]]){ const l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 2.0), SPOT); l.position.set(x, -0.7, z); l.castShadow = true; const hf = box(0.52, 0.45, 0.3, 0x3a2a1a); hf.position.set(x, -0.7, z + 1.1); body.add(l, hf); fold.push(l, hf); }
+  const tail = box(0.15, 1.3, 0.15, Y); tail.position.set(0, -0.2, -2.0); tail.rotation.x = 0.3; body.add(tail);
+  const neck = new THREE.Group(); neck.position.set(0, 0.5, 1.45); body.add(neck);
+  const joints = []; let par = neck;
+  for (let i = 0; i < N; i++){ const j = new THREE.Group(); j.position.y = i ? SL : 0; const w = 0.9 - i * 0.03; const s = new THREE.Mesh(new THREE.BoxGeometry(w, SL + 0.14, w), SPOT); s.position.y = SL / 2; s.castShadow = true; const m = box(0.14, SL + 0.1, 0.2, BR); m.position.set(0, SL / 2, -w / 2 - 0.05); j.add(s, m); par.add(j); joints.push(j); par = j; }
+  const head = new THREE.Group(); head.position.set(0, SL + 0.15, 0.1); par.add(head);
+  const hb = box(0.85, 0.85, 1.4, Y); hb.position.z = 0.35; const snout = box(0.72, 0.6, 0.6, 0xf0d090); snout.position.set(0, -0.1, 1.25); head.add(hb, snout);
+  const eo = [], ec = [];
+  for (const s of [-1, 1]){ const o = box(0.13, 0.5, 0.13, BR); o.position.set(s * 0.25, 0.65, -0.05); const k = box(0.22, 0.22, 0.22, 0x5a3010); k.position.set(s * 0.25, 0.95, -0.05); head.add(o, k);
+    const ear = box(0.5, 0.16, 0.24, Y); ear.position.set(s * 0.65, 0.3, -0.1); head.add(ear);
+    const w = box(0.06, 0.34, 0.34, 0xffffff), b = box(0.08, 0.2, 0.2, 0x111111); w.position.set(s * 0.43, 0.12, 0.55); b.position.set(s * 0.44, 0.12, 0.6); head.add(w, b); eo.push(w, b);
+    const c = box(0.06, 0.08, 0.4, 0x2a1a10); c.position.set(s * 0.44, 0.08, 0.55); head.add(c); ec.push(c);
+    const nz = box(0.08, 0.1, 0.05, 0x5a3a20); nz.position.set(s * 0.18, 0.02, 1.56); head.add(nz); }
+  g.userData = { body, neck, joints, head, legs, fold, tail, eo, ec }; scene.add(g); return g;
+}
+
+// bend>0 forward, <0 backward over the body; side = sideways lean
+function pose(G, t, { lie = 1, base = 0.35, bend = 0, side = 0, yaw = 0, sleep = 0, hx = 0.9, hy = 0, wob = 0 } = {}){ const u = G.userData;
+  u.body.position.y = (lie ? 0.98 : 4.2) + Math.sin(t * 2.2) * 0.03; u.legs.forEach(l => l.visible = !lie); u.fold.forEach(l => l.visible = !!lie);
+  u.neck.rotation.set(base, yaw, 0); u.joints.forEach((j, i) => j.rotation.set(i ? bend / (N - 1) + Math.sin(t * 5 - i * 0.6) * wob : 0, 0, i ? side / (N - 1) + Math.sin(t * 3.4 - i * 0.5) * wob * 1.3 : 0));
+  u.head.rotation.set(hx, hy, 0); u.eo.forEach(m => m.visible = !sleep); u.ec.forEach(m => m.visible = !!sleep); u.tail.rotation.z = Math.sin(t * 3) * 0.25; }
+const mom = makeGiraffe(), baby = makeGiraffe(); baby.scale.setScalar(0.3);
+const BS = 0.3;
+// measuring stick (2 m ~ 3.4 units)
+const stick = new THREE.Group(); { const p = box(0.18, 3.4, 0.18, 0xffffff); p.position.y = 1.7; stick.add(p);
+  for (let i = 0; i <= 4; i++){ const k = box(0.5, 0.08, 0.2, i % 2 ? 0x333333 : 0xe04a3a); k.position.y = i * 0.85; stick.add(k); } } scene.add(stick);
+const hero = mkHero(); scene.add(hero); const friend = crowdPerson(2, 1); scene.add(friend); const tall = crowdPerson(4, 1.08); scene.add(tall);
+const CH = ['A 0m', 'B 50cm', 'C 2m'], Q = ['아기 기린은', '몇 m에서 떨어질까?'];
+// baby curled while falling
+const WZ = new THREE.Vector3(0, 0, 1);
+function babyFall(t, y, spin){ baby.visible = true;
+  if (y > 0.2){ pose(baby, t, { lie: 0, base: 0.5, bend: 0.3, hx: 0.5, sleep: 1 }); baby.userData.body.position.y = 0; baby.userData.legs.forEach((l, i) => l.rotation.x = Math.sin(t * 12 + i) * 0.4);
+    baby.rotation.set(0, Math.PI / 2, 0); baby.rotateOnWorldAxis(WZ, -0.9 + spin); baby.position.y = y; }
+  else { pose(baby, t, { lie: 1, base: 0.5, bend: 0.3, hx: 0.5, sleep: 1 }); baby.rotation.set(0, Math.PI / 2, 0); baby.position.y = 0; } }
+const MX = X0, RX = X0 - 1.9 * 0.9; // mom rear (rotated so tail points -x)
+window.renderAt = (t) => {
+  const { name, u, len } = E.shot(t); const k = Math.min(1, u / len);
+  H.reset(); E.sky(1); E.placeSun(1.0, X0, 0); E.hemi.intensity = 1.4; scene.fog.far = 220; scene.fog.near = 60;
+  [baby, stick, hero, friend, tall, ...tags, ...zz].forEach(o => o.visible = false);
+  [hero, friend, tall].forEach(p => { idle(p); p.rotation.set(0, 0, 0); p.position.y = 0; }); setFace(hero, 'neutral'); setFace(friend, 'neutral'); setFace(tall, 'neutral');
+  mom.visible = true; mom.position.set(X0, 0, 0); mom.rotation.set(0, Math.PI / 2, 0); baby.rotation.set(0, Math.PI / 2, 0); baby.scale.setScalar(BS);
+  pose(mom, t, { lie: 0, base: 0.25, bend: 0.15, hx: 0.3, hy: Math.sin(t * 1.3) * 0.3 });
+  const rear = X0 - 2.1; // tail end x
+  if (name === 'A' || name === 'B' || name === 'C'){
+    H.question(Q);
+    // falling loop: drop from 3.3 to ground; hold near the top during B/C
+    let y; if (name === 'A'){ const ph = (t * 0.75 + 0.35) % 1; y = 2.8 - 2.2 * ph * ph; } else { y = 2.3 + Math.sin(t * 3) * 0.15; }
+    babyFall(t, y, Math.sin(t * 4) * 0.25); baby.position.x = rear + 0.5; baby.position.z = 0.6;
+    stick.visible = true; stick.position.set(rear - 1.6, 0, 0.8);
+    tag(0, '?m', rear - 0.9, 1.0, 1.2, 1.3, 0.75, '#ffffff', RD);
+    if (name === 'A') tag(1, '으앙?!', rear - 0.6, 3.5, 1.2, 1.6, 0.65, '#ffffff', BL);
+    else { H.choices(CH, -1, name === 'B' ? u / 1.5 : 1);
+      if (name === 'C'){ const rem = len - u; if (rem <= 3.05){ const n = Math.max(1, Math.ceil(rem - 0.05)); H.countdown(n, Math.ceil(rem) - rem); } } }
+    camera.position.set(rear - 0.4 + sm(0.3, 0, k), sm(2.6, 2.5, k), sm(8.6, 7.8, k)); camera.lookAt(rear - 0.4, 2.2, 0);
+  } else if (name === 'D'){
+    const f = Math.min(1, u / 0.7); const y = 2.6 - 2.6 * f * f; babyFall(t, f < 1 ? Math.max(0.25, y) : 0, 0); baby.position.x = rear + 0.5; baby.position.z = 0.6;
+    stick.visible = true; stick.position.set(rear - 1.6, 0, 0.8);
+    H.question(Q); H.choices(CH, 2); tag(0, '약 2m', rear - 0.9, 1.6, 1.2, 1.7, 0.75, '#ffffff', GN);
+    if (f >= 1) tag(1, '쿵!', rear + 0.8, 1.6 + Math.min(0.3, (u - 0.7)), 1.5, 1.4 + Math.sin(u * 20) * 0.05, 0.8, '#ffffff', RD);
+    camera.position.set(rear - 0.4, 2.6, sm(8.6, 7.8, k)); camera.lookAt(rear - 0.4, 2.2, 0);
+  } else if (name === 'E'){
+    babyFall(t, 0, 0); baby.position.x = rear + 0.5; baby.position.z = 0.6;
+    hero.visible = true; hero.position.set(rear - 2.6, 0, 1.8); hero.rotation.y = 0.5; setFace(hero, 'shock'); armsUp(hero); life(hero, t);
+    H.question(['예? 그렇게', '높은 데서요?!']);
+    camera.position.set(rear - 0.9 + sm(0.3, 0, k), 2.6, sm(10, 9.2, k)); camera.lookAt(rear - 0.9, 2.2, 0.5);
+  } else if (name === 'F'){
+    if (u < len * 0.5){ // mom standing: whole body
+      tag(0, '엄마는 서서 낳아요', X0, 1.2, 3.0, 4.6, 0.9, '#ffffff', BL);
+      const q = k * 2; camera.position.set(X0 + sm(1.5, 0.8, q), 5.4, sm(22, 20.5, q)); camera.lookAt(X0, 6.6, 0);
+    } else { babyFall(t, 0, 0); baby.position.x = rear + 0.5; baby.position.z = 0.6; const q = k * 2 - 1;
+      pose(baby, t, { lie: 1, base: 0.35 + Math.sin(t * 3) * 0.1, bend: 0.3, hx: 0.4, sleep: 0 }); baby.userData.body.position.y = 0.98;
+      tag(0, '후~ 첫 숨!', rear - 0.6, 2.6, 1.2, 2.6, 0.85, '#ffffff', GN);
+      camera.position.set(rear - 0.4, 2.0, sm(8.5, 7.6, q)); camera.lookAt(rear - 0.5, 1.3, 0); }
+  } else if (name === 'G' || name === 'H'){
+    mom.position.x = X0 + 3.5; baby.visible = true; baby.position.set(X0 - 2.6, 0, 1.2); baby.rotation.y = Math.PI / 2 - 0.5;
+    pose(baby, t, { lie: 0, base: 0.2, bend: 0.1, hx: 0.25, hy: Math.sin(t * 1.7) * 0.25 });
+    if (name === 'G'){ stick.visible = true; stick.position.set(X0 - 5.0, 0, 1.6); stick.scale.set(1, 3.1 / 3.4 * 1.0, 1);
+      H.info('약 1.8m', '갓 태어난 아기 키!', 1.06, DK, '#ffd84a'); tag(0, '1.8m', X0 - 5.0, 3.6, 1.6, 1.5, 0.7, '#ffffff', RD);
+      camera.position.set(X0 - 3.4, 2.6, sm(10.5, 9.5, k)); camera.lookAt(X0 - 3.4, 2.4, 0.8); }
+    else { friend.visible = true; friend.position.set(X0 - 5.0, 0, 1.8); friend.rotation.y = 0.5; setFace(friend, 'shock'); life(friend, t);
+      tag(0, '어른', X0 - 5.0, 3.8, 1.8, 1.4, 0.65, '#ffffff', BL); tag(1, '아기', X0 - 2.0, 3.8, 1.6, 1.4, 0.65, '#ffffff', RD);
+      H.question(['갓 태어났는데', '어른만 해요!']);
+      camera.position.set(X0 - 3.5 + sm(0.3, 0, k), 2.7, sm(11, 10, k)); camera.lookAt(X0 - 3.5, 2.6, 0.8); }
+    stick.scale.set(1, 1, 1);
+  } else if (name === 'I'){
+    baby.visible = true; baby.position.set(X0 - 2.6, 0, 1.2); baby.rotation.y = Math.PI / 2 - 0.4;
+    const up = ease(Math.min(1, Math.max(0, (u - len * 0.35) / (len * 0.4))));
+    if (up < 0.5){ pose(baby, t, { lie: 1, base: 0.4, bend: 0.2, hx: 0.3 }); baby.userData.body.position.y = 0.98 + up * 2 * 1.5 + Math.sin(t * 14) * 0.06; baby.rotation.z = Math.sin(t * 9) * 0.06; }
+    else { pose(baby, t, { lie: 0, base: 0.2, bend: 0.1, hx: 0.25 }); baby.rotation.z = Math.sin(t * 9) * 0.05 * (1 - up); }
+    tag(0, up < 0.99 ? '비틀비틀…' : '벌떡!', X0 - 2.6, 3.5, 1.8, 2.3, 0.8, '#ffffff', up < 0.99 ? BL : GN);
+    H.info('1시간 안에', '혼자 일어나요', 1.06, DK, '#ffd84a');
+    camera.position.set(X0 - 2.4, 2.6, sm(10, 9.2, k)); camera.lookAt(X0 - 2.6, 2.2, 0.8);
+  } else {
+    mom.position.set(X0 + 7.0, 0, -9);
+    baby.visible = true; baby.scale.setScalar(0.33); baby.position.set(X0 - 0.4, 0, 0.6); baby.rotation.y = Math.PI / 2 - 0.9; pose(baby, t, { lie: 0, base: 0.2, bend: 0.1, hx: 0.25, hy: Math.sin(t * 2) * 0.3 });
+    tall.visible = true; tall.position.set(X0 - 2.4, 0, 1.4); tall.rotation.y = 0.3; setFace(tall, 'blush'); tall.userData.head.rotation.z = Math.sin(t * 2) * 0.06; life(tall, t);
+    hero.visible = true; hero.position.set(X0 + 2.0, 0, 1.4); hero.rotation.y = -0.7; setFace(hero, 'happy'); hero.userData.arms[0].rotation.x = -1.5 + Math.sin(t * 6) * 0.08; hero.userData.torso.rotation.x = Math.sin(t * 9) * 0.04; life(hero, t);
+    tag(0, '똑같다!', X0 - 1.4, 4.2, 1.2, 2.0, 0.75, '#ffffff', RD);
+    H.question(['키 큰 친구 태그!', '아기 기린이 너만 하대~']);
+    camera.position.set(X0 - 0.2 + sm(0.3, 0, k), 2.9, sm(13.0, 12.2, k)); camera.lookAt(X0 - 0.2, 2.6, 0.8);
+  }
+  return E.snap({});
+};
+window.ready = true;
+</script></body></html>
