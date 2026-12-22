@@ -1,0 +1,6 @@
+warp.so
+__pycache__/
+keys/
+*.exr
+*.wav
+*.mp4

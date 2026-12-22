@@ -1,5 +1,8 @@
 # Daily story Shorts — how to make and post 3 videos
 
+> ★★★★★★ 2026-12-22 시형님 요청: 매일 퀴즈 2편 대신 "신기하고 현실적인" 3D 영상 1편. `real/REAL_GUIDE.md`가 현재 형식이고, 아래 퀴즈 규칙은 쓰지 않는다.
+
+
 Owner: 시형 (Instagram gongyi01). Style the owner liked: "백지 카드", "용이 은퇴한 날", "종이 울리는 왕국", "고양이가 시장인 마을"
 (see `examples/`). Fast cuts, one-word captions, expressive blocky characters, male narrator, soft background music, NO sound effects.
 
