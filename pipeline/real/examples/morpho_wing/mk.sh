@@ -1,2 +1,0 @@
-(cat wing.c; cat hairs.c | sed 's/const F\*zb,int w,int h,const F\*p/F*zb,int w,int h,const F*p/; s/O\[m\]\*(1-c)+C\[m\]\*c;/O[m]*(1-c)+C[m]*c;if(c>.35f)zb[y*w+x]=P[3];/') > wing_.c; gcc -O3 -march=native -ffast-math -shared -fPIC wing_.c -o wing_t.so -lm 2>&1 | grep -A3 error; mv wing_t.so wing.so
-[ -f nano.c ] && { gcc -O3 -march=native -ffast-math -shared -fPIC nano.c -o nano_t.so -lm 2>&1 | grep -A3 error; mv nano_t.so nano.so; }
